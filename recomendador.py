@@ -9,7 +9,6 @@ desincronizarse. Las funciones reciben explícitamente el modelo y los datos
 
 import re
 
-import numpy as np
 import pandas as pd
 
 # Artículos que MovieLens mueve al final del título ("Matrix, The").
