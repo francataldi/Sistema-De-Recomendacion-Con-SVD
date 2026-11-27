@@ -9,5 +9,12 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Secrets de Streamlit (API keys) — NUNCA versionar
-.streamlit/secrets.toml
-.streamlit/ 
+.streamlit/
+
+# Herramientas
+.venv/
+.vscode/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.env
