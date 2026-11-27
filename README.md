@@ -1,5 +1,9 @@
 # 🎬 Sistema de Recomendación Híbrido con SVD
 
+[![tests](https://github.com/francataldi/Sistema-De-Recomendacion-Con-SVD/actions/workflows/tests.yml/badge.svg)](https://github.com/francataldi/Sistema-De-Recomendacion-Con-SVD/actions/workflows/tests.yml)
+![python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
+![licencia](https://img.shields.io/badge/licencia-MIT-lightgrey)
+
 > Proyecto de portafolio · Licenciatura en Ciencias de Datos · UBA · 3er año
 
 **Demo en vivo:** [sistema-de-recomendacion-con-svd.streamlit.app](https://sistema-de-recomendacion-con-svd.streamlit.app/)
@@ -10,7 +14,7 @@
 
 Dado el historial de ratings de un usuario, el sistema predice qué películas le van a gustar — incluyendo películas que nunca vio y para las que no existe ningún dato previo.
 
-El desafío central: la mayoría de los usuarios no vio la mayoría de las películas. El **93.7% de los datos posibles no existen**. Ese vacío es el verdadero problema a resolver, y es exactamente para lo que SVD fue diseñado.
+El desafío central: la mayoría de los usuarios no vio la mayoría de las películas. El **93,7% de los datos posibles no existen**. Ese vacío es el verdadero problema a resolver, y es exactamente para lo que SVD fue diseñado.
 
 ---
 
@@ -118,17 +122,17 @@ El proyecto evalúa dos tareas distintas, cada una con su métrica correcta:
 
 | Modelo | RMSE test |
 |---|---|
-| Baseline: media global | 1.130 |
-| Baseline: media + sesgo de usuario + sesgo de película | 0.965 |
-| **SVD scikit-surprise (k=10 óptimo)** | **0.933** |
+| Baseline: media global | 1,130 |
+| Baseline: media + sesgo de usuario + sesgo de película | 0,965 |
+| **SVD scikit-surprise (k = 10, el óptimo)** | **0,933** |
 
 **Tarea 2 — Ranking Top-10** (¿qué 10 películas le muestro primero?), evaluada con métricas de ranking (relevante = rating ≥ 4 en test):
 
 | Configuración | Precision@10 | Recall@10 | NDCG@10 |
 |---|---|---|---|
-| Solo contenido (alpha=0) | 0.018 | 0.018 | 0.022 |
-| Solo colaborativo (alpha=1) | 0.066 | 0.045 | 0.072 |
-| **Híbrido (alpha=0.7 óptimo)** | **0.072** | **0.057** | **0.087** |
+| Solo contenido (alpha = 0) | 0,018 | 0,018 | 0,022 |
+| Solo colaborativo (alpha = 1) | 0,066 | 0,045 | 0,072 |
+| **Híbrido (alpha = 0,7, el óptimo)** | **0,072** | **0,057** | **0,087** |
 
 > Para predecir ratings el colaborativo hace casi todo el trabajo; para rankear el Top-10, la mezcla 70% colaborativo / 30% contenido le gana a ambos modelos por separado. Los detalles y el porqué de cada decisión están documentados paso a paso en el notebook.
 
@@ -149,7 +153,11 @@ Sistema-De-Recomendacion-Con-SVD/
 ├── recomendador.py              ← lógica de recomendación compartida (notebook + app)
 ├── app.py                       ← interfaz Streamlit
 ├── test_app_flujos.py           ← tests de los flujos de la app (pytest + AppTest)
-├── requirements.txt
+├── .github/workflows/tests.yml  ← corre ruff y los tests en cada push
+├── requirements.txt             ← lo que necesita la app (es lo que instala Streamlit Cloud)
+├── requirements-dev.txt         ← lo anterior, más el notebook y los tests
+├── pyproject.toml               ← configuración de pytest y ruff
+├── LICENSE
 └── README.md
 ```
 
@@ -161,7 +169,11 @@ Sistema-De-Recomendacion-Con-SVD/
 git clone https://github.com/francataldi/Sistema-De-Recomendacion-Con-SVD.git
 cd Sistema-De-Recomendacion-Con-SVD
 
+# Solo la app
 pip install -r requirements.txt
+
+# La app, el notebook y los tests
+pip install -r requirements-dev.txt
 
 # Descargar el dataset desde https://grouplens.org/datasets/movielens/100k/
 # y colocarlo en Data/ml-100k/
@@ -174,9 +186,7 @@ jupyter notebook main.ipynb
 # Lanzar la app
 streamlit run app.py
 
-# Instalar dependencias de desarrollo (para correr los tests)
-pip install -r requirements-dev.txt
-# (Opcional) Correr los tests de los flujos de la interfaz
+# Correr los tests de los flujos de la interfaz
 pytest test_app_flujos.py -v
 ```
 
@@ -204,3 +214,11 @@ pytest test_app_flujos.py -v
 - [MovieLens 100K — GroupLens](https://grouplens.org/datasets/movielens/100k/)
 - [Matrix Factorization Techniques for Recommender Systems — Koren, Bell & Volinsky (2009)](https://datajobs.com/data-science-repo/Recommender-Systems-%5BNetflix%5D.pdf) — el paper del Netflix Prize que popularizó SVD en recomendación
 - [Streamlit Docs](https://docs.streamlit.io/)
+
+---
+
+## Licencia
+
+El código se puede usar libremente bajo la [licencia MIT](LICENSE). El dataset MovieLens no viene en el repo: se descarga de GroupLens, que tiene sus propias condiciones de uso.
+
+<div align="center"><sub>Hecho por <a href="https://www.linkedin.com/in/franco-cataldi-gagliardi-2347a9268">Franco Cataldi Gagliardi</a> · también hice <a href="https://github.com/francataldi/truco-senas">agentes de truco que inventan sus propias señas</a> y <a href="https://github.com/francataldi/clima-ensambles">un pronóstico del clima global por ensambles</a></sub></div>
