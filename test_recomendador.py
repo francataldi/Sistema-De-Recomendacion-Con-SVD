@@ -88,6 +88,15 @@ def test_factores_usuario_o_pelicula_desconocidos(clasico):
             svd.predict(uid, iid).est, abs=1e-4)
 
 
+def test_factores_estimar_pares_igual_a_predict(clasico):
+    svd = clasico['modelo_svd']
+    compacto = FactoresSVD.desde_surprise(svd)
+    uids = [1, 1, 196, 943, 99999, 5]
+    iids = [1, 50, 242, 1330, 1, 99999]
+    esperado = [svd.predict(u, i).est for u, i in zip(uids, iids)]
+    np.testing.assert_allclose(compacto.estimar_pares(uids, iids), esperado, atol=1e-4)
+
+
 def test_factores_respetan_la_escala():
     f = FactoresSVD(4.9, [1], [7], bu=[2.0], bi=[2.0],
                     pu=[[1.0]], qi=[[1.0]], escala=(0.5, 5.0))

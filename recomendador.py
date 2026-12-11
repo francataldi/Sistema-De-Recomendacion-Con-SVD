@@ -113,6 +113,11 @@ class SimilitudGeneros:
         self._g = g / np.where(normas == 0, 1.0, normas)
         self._pos = pd.Series(np.arange(len(ids)), index=ids)
 
+    @property
+    def vectores(self):
+        """Vectores de géneros normalizados, en el orden de self.index."""
+        return self._g
+
     def entre(self, filas, columnas):
         """Bloque de similitudes: array (len(filas), len(columnas))."""
         a = self._g[self._pos.loc[list(filas)].to_numpy()]
@@ -195,6 +200,22 @@ class FactoresSVD:
         est[conocidas] += self.bi[idx]
         if pu is not None:
             est[conocidas] += self.qi[idx] @ pu
+        return np.clip(est, *self.escala)
+
+    def estimar_pares(self, uids, iids):
+        """
+        Rating predicho para pares (usuario, película) sueltos, todos de una:
+        es lo que hace falta para medir el RMSE sobre un conjunto de test.
+        """
+        pos_u = np.array([self._pos_u.get(u, -1) for u in uids])
+        pos_i = self._pos_i.reindex(list(iids)).fillna(-1).to_numpy().astype(int)
+        conoce_u, conoce_i = pos_u >= 0, pos_i >= 0
+        ambos = conoce_u & conoce_i
+
+        est = np.full(len(pos_u), self.media_global, dtype=np.float64)
+        est[conoce_u] += self.bu[pos_u[conoce_u]]
+        est[conoce_i] += self.bi[pos_i[conoce_i]]
+        est[ambos] += np.einsum('ij,ij->i', self.pu[pos_u[ambos]], self.qi[pos_i[ambos]])
         return np.clip(est, *self.escala)
 
     def predict(self, uid, iid):
