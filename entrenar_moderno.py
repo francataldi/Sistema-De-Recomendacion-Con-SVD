@@ -40,6 +40,7 @@ import argparse
 import json
 import os
 import pickle
+import ssl
 import sys
 import time
 import urllib.request
@@ -83,12 +84,22 @@ def descargar_si_falta(carpeta=CARPETA_ML32M, url=URL_ML32M):
     if not os.path.exists(zip_path):
         log(f"Descargando MovieLens 32M desde {url} (~240 MB, puede tardar)...")
 
-        def progreso(bloques, tam_bloque, total):
-            if total > 0:
-                pct = min(100, bloques * tam_bloque * 100 // total)
-                print(f"\r  {pct:3d}%", end='', flush=True)
-
-        urllib.request.urlretrieve(url, zip_path + '.parcial', reporthook=progreso)
+        # files.grouplens.org no valida con los certificados de Windows en
+        # algunas PCs; con los de certifi (viene con requests) sí.
+        try:
+            import certifi
+            contexto = ssl.create_default_context(cafile=certifi.where())
+        except ImportError:
+            contexto = None
+        with urllib.request.urlopen(url, context=contexto) as resp, \
+                open(zip_path + '.parcial', 'wb') as f:
+            total = int(resp.headers.get('Content-Length') or 0)
+            bajado = 0
+            while bloque := resp.read(1 << 20):
+                f.write(bloque)
+                bajado += len(bloque)
+                if total > 0:
+                    print(f"\r  {bajado * 100 // total:3d}%", end='', flush=True)
         os.replace(zip_path + '.parcial', zip_path)
         log()
     log("Descomprimiendo...")
