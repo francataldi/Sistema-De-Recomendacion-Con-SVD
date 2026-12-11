@@ -69,6 +69,13 @@ UMBRAL_RELEVANTE = 4.0   # en ranking, "le gustó" = rating >= 4 (igual que en 1
 K_RANKING = 10
 
 
+def _ruta_legible(ruta):
+    try:
+        return os.path.relpath(ruta, RAIZ)
+    except ValueError:
+        return ruta
+
+
 def log(msg=''):
     print(msg, flush=True)
 
@@ -444,8 +451,8 @@ def main(argv=None):
         json.dump(metricas, f, ensure_ascii=False, indent=2)
 
     mb = os.path.getsize(RUTA_PKL) / 1e6
-    log(f"\nGuardado {os.path.relpath(RUTA_PKL, RAIZ)} ({mb:.1f} MB) y "
-        f"{os.path.relpath(RUTA_METRICAS, RAIZ)}")
+    log(f"\nGuardado {_ruta_legible(RUTA_PKL)} ({mb:.1f} MB) y "
+        f"{_ruta_legible(RUTA_METRICAS)}")
     if mb > 95:
         log("  OJO: pesa más de 100 MB, GitHub no lo acepta. Bajá --max-usuarios.")
     elif mb > 50:
