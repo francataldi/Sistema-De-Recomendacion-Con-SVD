@@ -20,21 +20,28 @@ El desafío central: la mayoría de los usuarios no vio la mayoría de las pelí
 
 ## Interfaz
 
-La app de Streamlit está organizada en dos pestañas según quién la use:
+La app de Streamlit tiene **dos catálogos** que se eligen en el sidebar:
 
-- **👤 Usuario del dataset:** ingresás un ID (1 a 943) y recibís tu Top-N híbrido. Antes de recomendar podés desplegar tu historial de películas vistas y un gráfico de tu perfil de gustos por género.
+- **🆕 Moderno (MovieLens 32M):** películas hasta 2023, para que cualquiera que abra la app reconozca lo que ve (Marvel, Pixar, Nolan…). Se entrena con `entrenar_moderno.bat` (ver [Catálogo moderno](#catálogo-moderno-movielens-32m)).
+- **📼 Clásico (MovieLens 100k):** el catálogo original del proyecto, películas hasta 1998. Es el que documenta el notebook paso a paso.
+
+Si el modelo moderno no está en `modelo/`, la app muestra solo el clásico. Al cambiar de catálogo se borran las semillas y los resultados, porque los ids de películas y usuarios de un dataset no significan nada en el otro.
+
+Dentro de cada catálogo hay dos pestañas según quién use la app:
+
+- **👤 Usuario del dataset:** elegís un usuario (o tocás **🎲 Al azar**) y recibís su Top-N híbrido. Antes de recomendar podés desplegar tu historial de películas vistas y un gráfico de tu perfil de gustos por género.
 - **✨ Usuario nuevo:** si el sistema no te conoce, armás tu perfil puntuando al menos 3 películas ("semillas") y con eso se recomienda por contenido (ver [Cold start](#modelo-híbrido)). Para elegirlas hay un **buscador por título**: escribís el nombre y aparecen los resultados con póster y géneros, así reconocés la película antes de puntuarla en vez de adivinar sobre un texto plano. El buscador tolera el formato de MovieLens, donde el artículo va al final (buscar *"The Godfather"* encuentra *"Godfather, The (1972)"*). Lo que vas puntuando queda en un **carrito editable** —podés sacar cualquier puntuación con su botón **❌ Sacar**— y si el buscador está vacío se muestran las películas más populares como punto de partida.
 
-  > ⚠️ **Límite del catálogo:** MovieLens 100k solo tiene películas hasta abril de 1998. El buscador ayuda a *identificar* películas viejas que la persona sí vio, pero **no** permite puntuar películas modernas: simplemente no existen en los datos. No resuelve la falta de contenido reciente, solo hace más fácil reconocer lo que sí está.
+  > ⚠️ **Límite del catálogo clásico:** MovieLens 100k solo tiene películas hasta abril de 1998, así que ahí no hay forma de puntuar películas modernas: no existen en los datos. Para eso está el catálogo moderno.
 
 Cada recomendación se muestra como una **tarjeta** con:
 
 - **Póster de la película** (vía la API de TMDb). Los pósters son *opcionales*: si no hay API key configurada, la app avisa y sigue funcionando en modo texto, con un placeholder en lugar de la imagen.
 - **Tags de género de colores**, con un color fijo por género para reconocer patrones de un vistazo.
-- **Explicación del "por qué"**: para usuarios del dataset, la película de tu historial más parecida a la recomendada (ej. *"Similar a Cinema Paradiso, que calificaste con 5★"*); para usuarios nuevos, la semilla que más pesó en esa recomendación.
+- **Explicación del "por qué"**: para usuarios del dataset, la película de tu historial más parecida a la recomendada (ej. *"Similar a Cinema Paradiso, que calificaste con 5★"*, o *4,5★* en el catálogo moderno, que tiene medias estrellas); para usuarios nuevos, la semilla que más pesó en esa recomendación.
 - **Score visual** con una barra de progreso.
 
-En el **sidebar** están los controles de configuración: cantidad de recomendaciones y el slider de alpha, que permite experimentar en vivo con el balance entre los dos modelos.
+En el **sidebar** están los controles de configuración: el catálogo, la cantidad de recomendaciones y el slider de alpha, que permite experimentar en vivo con el balance entre los dos modelos.
 
 ### Pósters vía TMDb — configuración de la API key
 
@@ -48,19 +55,24 @@ Los pósters usan la [API de TMDb](https://www.themoviedb.org/settings/api). La 
 
 Sin key configurada, la app funciona igual: solo se muestra en modo texto, sin pósters.
 
+En el catálogo moderno cada película trae su `tmdbId` (MovieLens lo publica en `links.csv`), así que el póster se pide directo por id y no hay errores de búsqueda por título. Si TMDb no responde, la app no guarda ese fallo: la próxima vez lo vuelve a intentar.
+
 ---
 
 ## Dataset
 
-**MovieLens 100K** — GroupLens Research, Universidad de Minnesota.
+Los dos catálogos son de **MovieLens** — GroupLens Research, Universidad de Minnesota.
 
-| Característica | Valor |
-|---|---|
-| Total de ratings | 100.000 |
-| Usuarios únicos | 943 |
-| Películas únicas | 1.682 |
-| Escala | 1 a 5 estrellas |
-| Período | Septiembre 1997 – Abril 1998 |
+| Característica | Clásico: MovieLens 100K | Moderno: MovieLens 32M (completo) |
+|---|---|---|
+| Total de ratings | 100.000 | 32 millones |
+| Usuarios únicos | 943 | 200.948 |
+| Películas únicas | 1.682 | 87.585 |
+| Escala | 1 a 5 estrellas | 0,5 a 5 (medias estrellas) |
+| Período de los ratings | Septiembre 1997 – Abril 1998 | Enero 1995 – Octubre 2023 |
+| Géneros | 19 | 19 + IMAX |
+
+32 millones de ratings no entran cómodos ni en memoria ni en un archivo que se pueda subir a GitHub, así que el catálogo moderno usa un **subconjunto**: ratings desde 2018, películas con al menos 50 ratings, usuarios con al menos 20, y una muestra al azar de hasta 10.000 usuarios. Esos números se cambian como opciones de `entrenar_moderno.py`.
 
 ---
 
@@ -88,7 +100,7 @@ La combinación es:
 score_final = α × score_colaborativo + (1 - α) × score_contenido
 ```
 
-El valor óptimo de α se encontró maximizando NDCG@10 sobre un conjunto de prueba separado.
+El valor óptimo de α se encontró maximizando NDCG@10 (ver la nota sobre validación en [Resultados](#resultados)).
 
 **Qué resuelve el híbrido y qué no** (esto es importante decirlo con precisión):
 
@@ -136,6 +148,21 @@ El proyecto evalúa dos tareas distintas, cada una con su métrica correcta:
 
 > Para predecir ratings el colaborativo hace casi todo el trabajo; para rankear el Top-10, la mezcla 70% colaborativo / 30% contenido le gana a ambos modelos por separado. Los detalles y el porqué de cada decisión están documentados paso a paso en el notebook.
 
+> 📏 **Nota honesta sobre estas tablas (catálogo clásico):** en el notebook, `k` y `alpha` se eligieron mirando el mismo 20% de test que después se reporta. Eso hace que los números salgan un poco optimistas: elegir el valor al que mejor le fue en esos datos y reportar ese mismo resultado es como corregir un examen con las respuestas a la vista. La forma correcta es separar un tercer conjunto de **validación** para elegir hiperparámetros y usar test una sola vez al final. El pipeline del catálogo moderno ya lo hace así.
+
+### Catálogo moderno (MovieLens 32M)
+
+`entrenar_moderno.py` hace todo el camino con la metodología corregida:
+
+1. Descarga MovieLens 32M (~240 MB) la primera vez y arma el subconjunto descripto en [Dataset](#dataset).
+2. Divide los ratings en **train 80% · validación 10% · test 10%**.
+3. Elige `k` por RMSE y `alpha` por NDCG@10 **sobre validación**.
+4. Reentrena con train + validación y mide **una sola vez** sobre test.
+5. Compara también contra un **baseline de popularidad** (recomendarle a todos lo más visto que no vio). En MovieLens ese baseline es difícil de superar en ranking, así que es la vara honesta contra la que medir el híbrido.
+6. Reentrena con el 100% y guarda `modelo/modelo_moderno.pkl` y `modelo/metricas_moderno.json`.
+
+Las métricas de test del catálogo moderno quedan en `modelo/metricas_moderno.json` y el script las imprime al terminar.
+
 ---
 
 ## Estructura del repositorio
@@ -144,15 +171,22 @@ El proyecto evalúa dos tareas distintas, cada una con su métrica correcta:
 Sistema-De-Recomendacion-Con-SVD/
 │
 ├── Data/                        ← NO está en el repo (se descarga aparte)
-│   └── ml-100k/
+│   ├── ml-100k/
+│   └── ml-32m/                  ← lo baja entrenar_moderno.py
 │
 ├── modelo/
-│   └── modelo_hibrido.pkl       ← modelo entrenado serializado (lo genera el notebook)
+│   ├── modelo_hibrido.pkl       ← catálogo clásico (lo genera el notebook)
+│   ├── modelo_moderno.pkl       ← catálogo moderno (lo genera entrenar_moderno.bat)
+│   └── metricas_moderno.json    ← métricas del catálogo moderno
 │
-├── main.ipynb                   ← desarrollo completo paso a paso
-├── recomendador.py              ← lógica de recomendación compartida (notebook + app)
+├── main.ipynb                   ← desarrollo completo paso a paso (catálogo clásico)
+├── entrenar_moderno.py          ← pipeline del catálogo moderno (train/val/test)
+├── entrenar_moderno.bat         ← lo corre en Windows con doble click
+├── recomendador.py              ← lógica de recomendación compartida (notebook + app + pipeline)
 ├── app.py                       ← interfaz Streamlit
 ├── test_app_flujos.py           ← tests de los flujos de la app (pytest + AppTest)
+├── test_recomendador.py         ← tests de la lógica de recomendación
+├── test_entrenar_moderno.py     ← tests del pipeline con datos inventados (no entrenan nada)
 ├── .github/workflows/tests.yml  ← corre ruff y los tests en cada push
 ├── requirements.txt             ← lo que necesita la app (es lo que instala Streamlit Cloud)
 ├── requirements-dev.txt         ← lo anterior, más el notebook y los tests
@@ -183,11 +217,17 @@ pip install -r requirements-dev.txt
 # funciona directo; el notebook está en la raíz del repo.
 jupyter notebook main.ipynb
 
+# Entrenar el catálogo moderno (descarga MovieLens 32M la primera vez).
+# En Windows: doble click en entrenar_moderno.bat, o desde la terminal:
+entrenar_moderno.bat
+# Para probar que todo anda antes de la corrida completa:
+entrenar_moderno.bat --rapido
+
 # Lanzar la app
 streamlit run app.py
 
-# Correr los tests de los flujos de la interfaz
-pytest test_app_flujos.py -v
+# Correr todos los tests
+pytest -v
 ```
 
 ---
@@ -212,6 +252,8 @@ pytest test_app_flujos.py -v
 ## Referencias
 
 - [MovieLens 100K — GroupLens](https://grouplens.org/datasets/movielens/100k/)
+- [MovieLens 32M — GroupLens](https://grouplens.org/datasets/movielens/32m/)
+- F. Maxwell Harper y Joseph A. Konstan. 2015. *The MovieLens Datasets: History and Context.* ACM Transactions on Interactive Intelligent Systems 5, 4. — la cita que GroupLens pide para quien use los datos
 - [Matrix Factorization Techniques for Recommender Systems — Koren, Bell & Volinsky (2009)](https://datajobs.com/data-science-repo/Recommender-Systems-%5BNetflix%5D.pdf) — el paper del Netflix Prize que popularizó SVD en recomendación
 - [Streamlit Docs](https://docs.streamlit.io/)
 
