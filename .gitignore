@@ -1,5 +1,8 @@
 # Dataset: se descarga aparte (ver README)
 Data/ml-100k/
+Data/ml-32m/
+Data/*.zip
+Data/*.parcial
 
 # Python
 __pycache__/
