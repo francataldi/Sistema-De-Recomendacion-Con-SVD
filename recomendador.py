@@ -333,7 +333,8 @@ def cantidad_de_ratings(ratings):
     return ratings.groupby('movieId').size()
 
 
-def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None):
+def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None,
+                        orden='rating_promedio'):
     """
     Las n películas más populares del dataset: entre las que tienen al menos
     min_ratings ratings, las de mejor rating promedio. Se usan como lista de
@@ -342,9 +343,15 @@ def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None):
     - anio_min: si se pasa, solo considera películas estrenadas desde ese
       año (según el año del título). Sirve en el catálogo moderno para que
       la lista de arranque no sean solo clásicos de los 70.
+    - orden: 'rating_promedio' (las mejor puntuadas, por defecto) o
+      'cantidad' (las más vistas: las que más gente puntuó). La app usa
+      'cantidad' para la lista de arranque, porque son las que una persona
+      cualquiera tiene más chances de haber visto.
 
     Devuelve un DataFrame con ['movieId', 'title', 'rating_promedio', 'cantidad'].
     """
+    if orden not in ('rating_promedio', 'cantidad'):
+        raise ValueError(f"orden tiene que ser 'rating_promedio' o 'cantidad', no {orden!r}")
     stats = (
         ratings.groupby('movieId')['rating']
         .agg(rating_promedio='mean', cantidad='count')
@@ -360,7 +367,7 @@ def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None):
         stats = stats[stats['movieId'].isin(recientes)]
     populares = (
         stats
-        .sort_values('rating_promedio', ascending=False)
+        .sort_values([orden, 'movieId'], ascending=[False, True])
         .head(n)
         .merge(movies[['movieId', 'title']], on='movieId')
     )
