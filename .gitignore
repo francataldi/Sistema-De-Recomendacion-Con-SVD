@@ -21,3 +21,7 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 .env
+
+# Modelo del estudio original (MovieLens 100K): su licencia no permite redistribuirlo
+modelo/modelo_hibrido.pkl
+modelo/metricas_clasico.json
