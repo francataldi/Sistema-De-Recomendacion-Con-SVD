@@ -1,7 +1,7 @@
 """
-Entrena el catálogo MODERNO del recomendador, con MovieLens 32M.
+Entrena el modelo que usa la app del recomendador, con MovieLens 32M.
 
-MovieLens 100k (el catálogo clásico) llega hasta abril de 1998: alguien de
+MovieLens 100k (el dataset del estudio original, en main.ipynb) llega hasta abril de 1998: alguien de
 20 años que abre la app no reconoce casi nada. MovieLens 32M tiene ratings
 hasta octubre de 2023 y películas hasta ese año, así que el catálogo pasa a
 tener lo que la gente vio de verdad (Marvel, Pixar, Nolan, etc.).
@@ -33,7 +33,7 @@ Uso (lo normal es correr entrenar_moderno.bat, que llama a esto):
     python entrenar_moderno.py --rapido          # menos valores de k, para probar
     python entrenar_moderno.py --max-usuarios 10000
 
-La app levanta el catálogo moderno sola en cuanto existe el .pkl.
+La app levanta el modelo nuevo sola en cuanto existe el .pkl.
 """
 
 import argparse
