@@ -12,152 +12,145 @@
 
 ## ¿Qué hace este proyecto?
 
-Dado el historial de ratings de un usuario, el sistema predice qué películas le van a gustar — incluyendo películas que nunca vio y para las que no existe ningún dato previo.
+Puntuás algunas películas que ya viste y el sistema te recomienda otras que te pueden gustar, con datos de **MovieLens 32M** (películas hasta 2023).
 
-El desafío central: la mayoría de los usuarios no vio la mayoría de las películas. En los datos que usa la app, **el 96,5% de los pares persona-película no tiene rating**. Ese vacío es el verdadero problema a resolver, y es exactamente para lo que SVD fue diseñado.
+El desafío central: la mayoría de las personas no vio la mayoría de las películas. En los datos que uso, **el 96,5% de los pares persona-película no tiene rating**. Ese vacío es el verdadero problema a resolver, y es para lo que SVD fue pensado.
+
+> **De dónde viene.** La primera versión la hice con MovieLens 100K (943 personas, 1.682 películas, todas hasta 1998). Funcionaba, pero nadie que abriera la app reconocía las películas. En diciembre de 2026 pasé todo a MovieLens 32M y aproveché para corregir dos cosas: cómo se recomienda a alguien nuevo y cómo se ordenan las recomendaciones (ver [Qué cambió](#qué-cambió-respecto-de-la-primera-versión)).
 
 ---
 
-## Interfaz
+## La app
 
-La app está pensada para que la use cualquiera, sin saber nada de recomendadores. Tiene dos pestañas:
+Está pensada para que la use cualquiera, sin saber nada de recomendadores. Tiene dos pestañas.
 
-**🍿 Recomendame películas** (la principal) va en tres pasos numerados:
+**🍿 Recomendame películas** (la principal) va en tres pasos:
 
-1. **Puntuá al menos 3 películas que hayas visto.** Arranca mostrando las 12 películas más vistas del dataset (Inception, Matrix, El caballero de la noche…), cada una con su póster y un selector *¿Qué te pareció?* con opciones en palabras: *No la vi · Malísima · Floja · Está bien · Muy buena · Excelente*. Si no ves ninguna que conozcas, hay un **buscador por título** que tolera el formato de MovieLens, donde el artículo va al final (buscar *"The Godfather"* encuentra *"Godfather, The (1972)"*).
-2. **Tus películas:** la lista de lo que ya puntuaste, con un botón **❌ Sacar** en cada una y un aviso de cuántas te faltan.
-3. **Recomendame películas:** con 3 o más, aparecen 10 recomendaciones ordenadas. Un botón **🔄 Empezar de nuevo** borra todo.
+1. **Puntuá al menos 3 películas que hayas visto.** Arranca con las 12 más vistas (Inception, Matrix, El caballero de la noche…), cada una con su póster y un selector *¿Qué te pareció?*: *No la vi · Malísima · Floja · Está bien · Muy buena · Excelente*. Si no ves ninguna que conozcas, hay un buscador por título (tolera el formato de MovieLens, donde el artículo va al final: buscar *"The Godfather"* encuentra *"Godfather, The (1972)"*).
+2. **Tus películas:** lo que ya puntuaste, con un botón **❌ Sacar** en cada una y un aviso de cuántas te faltan.
+3. **Recomendame películas:** aparecen 10 recomendaciones ordenadas, cada una con su póster, sus géneros en castellano y el porqué (*"A quienes les gustó Inception también les gusta esta"*). **🔄 Empezar de nuevo** borra todo.
 
-Como la app no te conoce, acá recomienda **solo por contenido**: busca películas de géneros parecidos a lo que puntuaste (ver [Cold start](#modelo-híbrido)).
+**🔬 Cómo funciona por dentro** explica la mezcla con la que se ordena y deja elegir a una persona real de los datos (anónima, solo tiene un número) para ver qué películas puntuó, qué géneros le gustan y qué le recomendaría el sistema. En **⚙️ Opciones avanzadas** se pueden mover los pesos de la mezcla en vivo.
 
-**🔬 Cómo funciona por dentro** muestra el modelo híbrido completo con una persona real del dataset (anónima, solo tiene un número): elegís una (o tocás **🎲 Al azar**), ves las películas que puntuó y qué géneros le gustan, y pedís sus recomendaciones. En **⚙️ Opciones avanzadas** está el slider de alpha, para probar en vivo el balance entre los dos modelos, y la cantidad de recomendaciones.
+### Pósters (API de TMDb)
 
-Cada recomendación se muestra como una **tarjeta** con:
+Los pósters usan la [API de TMDb](https://www.themoviedb.org/settings/api). La key **nunca se sube al repo**: se lee de `st.secrets["TMDB_API_KEY"]`.
 
-- **Póster de la película** (vía la API de TMDb). Los pósters son *opcionales*: sin API key la app funciona igual, con un dibujo genérico en lugar de la imagen.
-- **Géneros en castellano y de colores**, con un color fijo por género para reconocer patrones de un vistazo.
-- **El "por qué"**: la película que puntuaste que más pesó en esa recomendación (ej. *"Parecida a Inception (2010), que puntuaste con 5★"*). En la pestaña de cómo funciona también se muestra el puntaje del modelo.
-
-### Pósters vía TMDb — configuración de la API key
-
-Los pósters usan la [API de TMDb](https://www.themoviedb.org/settings/api). La key **nunca se sube al repo** ni se escribe en el código: se lee exclusivamente de `st.secrets["TMDB_API_KEY"]`. Configurala según dónde corras la app:
-
-- **Local:** creá el archivo `.streamlit/secrets.toml` (ya está en `.gitignore`) con:
+- **Local:** creá `.streamlit/secrets.toml` (ya está en `.gitignore`) con:
   ```toml
   TMDB_API_KEY = "tu_key_aca"
   ```
-- **Streamlit Community Cloud:** cargala en el panel *Settings → Secrets* de la app, con el mismo nombre `TMDB_API_KEY`.
+- **Streamlit Community Cloud:** cargala en *Settings → Secrets*, con el mismo nombre.
 
-Sin key configurada, la app funciona igual, sin pósters.
-
-Cada película trae su `tmdbId` (MovieLens lo publica en `links.csv`), así que el póster se pide directo por id y no hay errores de búsqueda por título. Si TMDb no responde, la app no guarda ese fallo: la próxima vez lo vuelve a intentar.
+Sin key la app funciona igual, con un dibujo genérico en lugar del póster. Cada película trae su `tmdbId` (MovieLens lo publica en `links.csv`), así que el póster se pide directo por id. Si TMDb no responde, la app no guarda el fallo y lo vuelve a intentar la próxima vez.
 
 ---
 
-## Dataset
+## Datos
 
-**MovieLens 32M** — GroupLens Research, Universidad de Minnesota.
+**MovieLens 32M**, de GroupLens Research (Universidad de Minnesota). 32 millones de ratings no entran cómodos en memoria ni en un archivo que se pueda subir a GitHub, así que uso un recorte:
 
-| Característica | MovieLens 32M completo | Subconjunto que usa la app |
+| | MovieLens 32M completo | Recorte que usa el proyecto |
 |---|---|---|
-| Total de ratings | 32 millones | 1.573.558 |
-| Usuarios | 200.948 | 9.913 |
+| Ratings | 32 millones | 1.573.558 |
+| Personas | 200.948 | 9.913 |
 | Películas | 87.585 | 4.489 (de 1902 a 2023) |
 | Escala | 0,5 a 5 (medias estrellas) | igual |
-| Período de los ratings | Enero 1995 – Octubre 2023 | 2018 – Octubre 2023 |
-| Géneros | 19 + IMAX | igual |
+| Período de los ratings | 1995 – octubre 2023 | 2018 – octubre 2023 |
 
-32 millones de ratings no entran cómodos ni en memoria ni en un archivo que se pueda subir a GitHub, así que la app usa un **subconjunto**: ratings desde 2018, películas con al menos 50 ratings, usuarios con al menos 20, y una muestra al azar de hasta 10.000 usuarios. Esos números se cambian como opciones de `entrenar_moderno.py`.
-
-> La primera versión del proyecto usaba **MovieLens 100K** (943 usuarios, 1.682 películas, todas hasta abril de 1998). Ese estudio original sigue en `main.ipynb`, pero la app ya no lo usa: nadie de hoy reconoce un catálogo que termina en 1998.
+El recorte: ratings desde 2018, películas con al menos 50 ratings, personas con al menos 20, y 10.000 personas elegidas al azar (al azar y no "las que más puntuaron", porque las que puntuaron miles de películas no se parecen a una persona normal). Esos números se cambian como opciones de `entrenar.py`.
 
 ---
 
 ## Cómo funciona
 
-El sistema combina dos enfoques complementarios:
-
-### Filtrado Colaborativo (SVD)
-
-Encuentra patrones entre usuarios con gustos similares. Si Franco y Martín coincidieron en 5 estrellas para Toy Story e Interstellar, y Franco también amó The Matrix, el sistema recomienda The Matrix a Martín — sin saber nada sobre la película en sí.
-
-**Punto débil:** no funciona con usuarios nuevos sin historial (*cold start*).
-
-### Filtrado Basado en Contenido
-
-Cada película está representada como un vector de géneros (1 si la película es de ese género, 0 si no). La similitud entre dos películas se mide con el coseno del ángulo entre sus vectores — álgebra lineal pura.
-
-**Punto débil:** tiende a recomendar siempre lo mismo (*sobre-especialización*).
-
-### Modelo Híbrido
-
-La combinación es:
+Cada película candidata recibe un puntaje que mezcla tres ingredientes, cada uno llevado a [0, 1]:
 
 ```
-score_final = α × score_colaborativo + (1 - α) × score_contenido
+puntaje = 0,4 × SVD + 0,1 × géneros + 0,5 × popularidad
 ```
 
-El valor óptimo de α se encontró maximizando NDCG@10 (ver la nota sobre validación en [Resultados](#resultados)).
+### 1. Filtrado colaborativo (SVD)
 
-**Qué resuelve el híbrido y qué no** (esto es importante decirlo con precisión):
+Encuentra patrones entre personas con gustos parecidos. Si Franco y Martín coincidieron en 5 estrellas para Toy Story e Interstellar, y Franco también amó Matrix, el sistema le recomienda Matrix a Martín, sin saber nada de la película en sí. Es el que predice **cuántas estrellas** le pondrías a cada película.
 
-- **Cold start de películas nuevas**: lo resuelve el modelo de contenido, porque solo necesita los géneros de la película — no hace falta que nadie la haya rateado todavía.
-- **Cold start de usuarios nuevos**: *no* se resuelve automáticamente por ser híbrido. Ambos scores necesitan historial del usuario: el colaborativo necesita que el usuario haya estado en el entrenamiento, y el de contenido necesita saber qué películas le gustaron. Para usuarios nuevos, la app implementa un flujo de **películas semilla**: el usuario busca y puntúa al menos 3 películas que haya visto (ver el [buscador](#interfaz)) y con eso se calculan recomendaciones usando solo el modelo de contenido (el colaborativo no tiene factores aprendidos para un usuario que nunca vio).
-- **Sobre-especialización del contenido**: en el ranking Top-N, la mezcla 70/30 le gana a cada modelo por separado, aportando diversidad real.
+### 2. Filtrado por contenido (géneros)
 
----
+Cada película es un vector de géneros (1 si es de ese género, 0 si no), y el parecido entre dos películas es el coseno entre sus vectores. El puntaje de una candidata es su parecido con lo que puntuaste, ponderado por cuánto te gustó cada una.
 
-## Por qué SVD (y cuál SVD)
+### 3. Popularidad
 
-La matriz usuario × película tiene 9.913 filas y 4.489 columnas — pero el **96,5% de las celdas están vacías**. Una matriz así se llama *sparse* (dispersa) y no se puede usar directamente para recomendar.
+`log(1 + cantidad de ratings)`. El SVD predice estrellas, no qué vas a ver: lo que más alto predice suelen ser joyitas que vio poca gente y que a esa poca gente le encantaron. Sumarle popularidad hace que las recomendaciones sean películas que tenés chances de conocer o de querer ver.
 
-La idea de la factorización es representar a cada usuario y a cada película con un vector de `k` **factores latentes** — patrones que el algoritmo descubre solo, nadie los nombra ni los define — y predecir cada rating como:
+Los pesos (0,4 / 0,1 / 0,5) no son a ojo: se probaron las 66 combinaciones de a 0,1 y se eligió la que mejor ordenó las recomendaciones en un conjunto de validación (ver [Resultados](#resultados)).
+
+### Personas nuevas (cold start)
+
+El SVD tiene un vector de gustos para cada persona que estaba en los datos, pero no para quien abre la app. Para esa persona se **estima en el momento**: con los puntajes que dio, se buscan el sesgo y el vector de gustos que mejor los explican, dejando fijo lo que el modelo ya aprendió de cada película. Es una regresión ridge chiquita con solución cerrada, y la regularización (λ = 3, elegida con datos) evita que con 3 puntajes el vector se vaya a cualquier lado. Con ese vector se usa la misma mezcla que para cualquier otra persona.
+
+### Por qué SVD (y cuál SVD)
+
+La idea de la factorización es representar a cada persona y a cada película con un vector de `k` **factores latentes** (patrones que el algoritmo descubre solo, nadie los nombra) y predecir cada rating como:
 
 ```
-rating estimado = media global + sesgo del usuario + sesgo de la película + (usuario · película)
+rating estimado = media global + sesgo de la persona + sesgo de la película + (persona · película)
 ```
 
-Este proyecto usa el algoritmo `SVD` de `scikit-surprise` (el "Funk SVD" del Netflix Prize), que ajusta esos factores por descenso de gradiente regularizado **solo sobre los ratings observados**.
+El proyecto usa el `SVD` de `scikit-surprise` (el "Funk SVD" del Netflix Prize), que ajusta esos factores por descenso de gradiente regularizado **solo sobre los ratings que existen**, con `k = 50`.
 
-**Nota pedagógica:** la primera versión del proyecto usaba `scipy.sparse.linalg.svds` sobre la matriz densa, rellenando las celdas vacías con la media de cada usuario. Eso es un error metodológico (el modelo termina aprendiendo a reproducir el relleno artificial, no los gustos reales) y el notebook (con MovieLens 100K) lo documenta paso a paso como contraejemplo, junto con la corrección.
+La primera versión usaba `scipy.sparse.linalg.svds` sobre la matriz rellenando los vacíos con el promedio de cada persona. Eso es un error de método: el modelo termina aprendiendo a reproducir el relleno y no los gustos. El notebook lo muestra paso a paso como contraejemplo, junto con la corrección.
 
 ---
 
 ## Resultados
 
-`entrenar_moderno.py` entrena y evalúa todo con una metodología que no hace trampa:
+Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. `k`, los pesos de la mezcla y λ se eligen mirando validación; test se usa **una sola vez** al final. Los números son los de test y salen de `modelo/metricas.json`.
 
-1. Descarga MovieLens 32M (~240 MB) la primera vez y arma el subconjunto descripto en [Dataset](#dataset).
-2. Divide los ratings en **train 80% · validación 10% · test 10%**.
-3. Elige `k` (cantidad de factores) por RMSE y `alpha` por NDCG@10 **sobre validación**.
-4. Reentrena con train + validación y mide **una sola vez** sobre test, que no se usó para elegir nada.
-5. Compara también contra un **baseline de popularidad**: recomendarle a todos lo más visto que todavía no vio.
-6. Reentrena con el 100% y guarda `modelo/modelo_moderno.pkl` y `modelo/metricas_moderno.json`.
-
-Los números de abajo son los de test y salen de `modelo/metricas_moderno.json`.
-
-**Tarea 1 — Predicción de rating** (¿cuántas estrellas le pondría esta persona a esta película?), evaluada con RMSE (el error típico, en estrellas):
+**Predicción de rating** (¿cuántas estrellas le pondría esta persona a esta película?), con RMSE, el error típico en estrellas:
 
 | Modelo | RMSE test |
 |---|---|
-| Baseline: media global | 1,030 |
-| Baseline: media + sesgo de usuario + sesgo de película | 0,842 |
-| **SVD scikit-surprise (k = 50, elegido en validación)** | **0,756** |
+| Predecir siempre el promedio | 1,030 |
+| Promedio + sesgo de la persona + sesgo de la película | 0,842 |
+| **SVD (k = 50)** | **0,756** |
 
-**Tarea 2 — Ranking Top-10** (¿qué 10 películas le muestro primero?), medida sobre 3.000 usuarios de test (relevante = rating ≥ 4):
+**Top 10 para personas que estaban en los datos**, medido en 3.000 personas (relevante = algo que puntuó con 4 o más en los datos escondidos). "Películas distintas" es cuántas películas aparecen sumando los top 10 de las 3.000: si da poco, se le recomienda lo mismo a todos.
 
-| Configuración | Precision@10 | Recall@10 | NDCG@10 |
+| Cómo se ordena | Precision@10 | Recall@10 | NDCG@10 | Películas distintas |
+|---|---|---|---|---|
+| Solo géneros | 0,008 | 0,011 | 0,011 | 984 |
+| Solo SVD | 0,019 | 0,022 | 0,027 | 901 |
+| SVD 0,7 + géneros 0,3 (la mezcla de la primera versión) | 0,030 | 0,046 | 0,050 | 1.163 |
+| Lo más visto (lo mismo para todos) | 0,081 | 0,116 | 0,131 | 102 |
+| **Mezcla con popularidad (0,4 / 0,1 / 0,5)** | **0,111** | **0,161** | **0,178** | **251** |
+
+**Top 10 para personas nuevas**: 500 personas que el modelo nunca vio, cada una con solo 3 películas puntuadas.
+
+| Cómo se recomienda | Precision@10 | NDCG@10 | Películas distintas |
 |---|---|---|---|
-| Solo contenido (alpha = 0) | 0,007 | 0,010 | 0,010 |
-| Solo colaborativo (alpha = 1) | 0,019 | 0,022 | 0,027 |
-| **Híbrido (alpha = 0,7, elegido en validación)** | **0,031** | **0,046** | **0,050** |
-| Baseline: lo más visto | 0,081 | 0,116 | 0,131 |
+| Lo más visto | 0,379 | 0,400 | 13 |
+| Solo géneros (lo que hacía la primera versión) | 0,093 | 0,101 | 1.404 |
+| **Vector de gustos estimado + la misma mezcla** | **0,405** | **0,428** | **88** |
 
-> Para predecir ratings el SVD le gana claro a los baselines. Para rankear, la mezcla 70% colaborativo / 30% contenido le gana a cada modelo por separado.
->
-> 📏 **Lo que hay que decir:** recomendarle a todos **lo más visto le gana al híbrido**, por más del doble en NDCG@10. Es un resultado conocido en MovieLens: la gente puntúa sobre todo películas populares, así que en el test "lo que le gustó" casi siempre es algo popular, y esta forma de medir premia a quien apuesta por lo popular. El híbrido personaliza (no le recomienda lo mismo a todos), pero con esta métrica no le gana a esa vara.
+Cómo leerlo:
 
-Los números del estudio original con MovieLens 100K están en `main.ipynb`. Ahí `k` y `alpha` se eligieron mirando el mismo test que después se reporta, así que salen un poco optimistas; este pipeline corrige eso con un conjunto de validación aparte.
+- Para predecir estrellas, el SVD le gana claro a los dos baselines.
+- Para armar el top 10, **recomendarle a todos lo más visto le ganaba por lejos a la mezcla SVD + géneros**. En MovieLens la gente puntúa sobre todo películas conocidas, así que lo popular acierta mucho. Sumar la popularidad como tercer ingrediente da lo mejor de los dos: un 35% más de NDCG que lo más visto, y recomendaciones personalizadas (251 películas distintas contra 102).
+- Para alguien nuevo, recomendar solo por géneros era la peor opción: 4 veces menos NDCG que la mezcla. Con 3 puntajes hay cientos de películas con la misma combinación de géneros, y salían recomendaciones medio clonadas.
+- Los valores absolutos parecen bajos porque el protocolo es exigente: se rankean las ~4.400 películas que la persona no vio y solo cuentan como acierto las que justo puntuó en los datos escondidos. En personas nuevas dan más altos porque ahí quedan escondidas casi todas sus películas.
+
+---
+
+## Qué cambió respecto de la primera versión
+
+| | Primera versión | Ahora |
+|---|---|---|
+| Datos | MovieLens 100K (hasta 1998) | MovieLens 32M, recorte desde 2018 (películas hasta 2023) |
+| Elección de `k` y de los pesos | mirando el mismo test que después se reportaba | con un conjunto de validación aparte; test una sola vez |
+| Cómo se ordena | 70% SVD + 30% géneros | 40% SVD + 10% géneros + 50% popularidad |
+| Personas nuevas | solo géneros | vector de gustos estimado con sus puntajes + la misma mezcla |
+| El "por qué" de cada recomendación | la película más parecida en géneros | la película que te gustó más parecida según el SVD (les gusta a las mismas personas) |
+| App | dos pestañas técnicas, sliders en la barra lateral | tres pasos numerados, puntajes en palabras, lo técnico en una pestaña aparte |
 
 ---
 
@@ -166,22 +159,21 @@ Los números del estudio original con MovieLens 100K están en `main.ipynb`. Ah�
 ```
 Sistema-De-Recomendacion-Con-SVD/
 │
-├── Data/                        ← NO está en el repo (se descarga aparte)
-│   ├── ml-100k/                 ← solo para el notebook
-│   └── ml-32m/                  ← lo baja entrenar_moderno.py
+├── Data/                        ← NO está en el repo (lo baja entrenar.py)
+│   └── ml-32m/
 │
 ├── modelo/
-│   ├── modelo_moderno.pkl       ← el modelo que usa la app (lo genera entrenar_moderno.bat)
-│   └── metricas_moderno.json    ← sus métricas de validación y test
+│   ├── modelo.pkl               ← el modelo que usa la app (lo genera entrenar.py)
+│   └── metricas.json            ← sus métricas de validación y test
 │
-├── main.ipynb                   ← estudio original paso a paso, con MovieLens 100K
-├── entrenar_moderno.py          ← pipeline del modelo de la app (train/val/test)
-├── entrenar_moderno.bat         ← lo corre en Windows con doble click
-├── recomendador.py              ← lógica de recomendación compartida (notebook + app + pipeline)
+├── main.ipynb                   ← todo el desarrollo, explicado paso a paso
+├── entrenar.py                  ← hace de corrido lo del notebook y guarda el modelo
+├── entrenar.bat                 ← lo corre en Windows con doble click
+├── recomendador.py              ← la lógica de recomendar (la usan la app, entrenar.py y el notebook)
 ├── app.py                       ← interfaz Streamlit
-├── test_app_flujos.py           ← tests de los flujos de la app (pytest + AppTest)
-├── test_recomendador.py         ← tests de la lógica de recomendación
-├── test_entrenar_moderno.py     ← tests del pipeline con datos inventados (no entrenan nada)
+├── test_app_flujos.py           ← tests de la app (pytest + AppTest)
+├── test_recomendador.py         ← tests de la lógica de recomendar
+├── test_entrenar.py             ← tests de entrenar.py con datos inventados
 ├── .github/workflows/tests.yml  ← corre ruff y los tests en cada push
 ├── requirements.txt             ← lo que necesita la app (es lo que instala Streamlit Cloud)
 ├── requirements-dev.txt         ← lo anterior, más el notebook y los tests
@@ -198,26 +190,19 @@ Sistema-De-Recomendacion-Con-SVD/
 git clone https://github.com/francataldi/Sistema-De-Recomendacion-Con-SVD.git
 cd Sistema-De-Recomendacion-Con-SVD
 
-# Solo la app
+# Solo la app (el repo ya trae el modelo entrenado)
 pip install -r requirements.txt
-
-# La app, el notebook y los tests
-pip install -r requirements-dev.txt
-
-# Lanzar la app (el repo ya trae el modelo entrenado en modelo/)
 streamlit run app.py
 
-# (Opcional) Reentrenar el modelo: descarga MovieLens 32M la primera vez.
-# En Windows: doble click en entrenar_moderno.bat, o desde la terminal:
-entrenar_moderno.bat
-# Para probar que todo anda antes de la corrida completa:
-entrenar_moderno.bat --rapido
+# Reentrenar el modelo: descarga MovieLens 32M la primera vez (~240 MB) y tarda unos 5 minutos.
+# En Windows: doble click en entrenar.bat, o desde la terminal:
+entrenar.bat
+# para probar que todo anda antes de la corrida completa:
+entrenar.bat --rapido
 
-# (Opcional) El estudio original: bajar MovieLens 100K de
-# https://grouplens.org/datasets/movielens/100k/ a Data/ml-100k/ y abrir
+# El notebook y los tests
+pip install -r requirements-dev.txt
 jupyter notebook main.ipynb
-
-# Correr todos los tests
 pytest -v
 ```
 
@@ -228,24 +213,21 @@ pytest -v
 | Herramienta | Uso |
 |---|---|
 | Python 3.11 | Lenguaje base |
-| pandas | Carga y manipulación de datos |
-| numpy | Álgebra lineal |
-| scikit-surprise | SVD por gradiente descendente (modelo colaborativo) |
-| scipy | `svds` — usado en la versión inicial (contraejemplo pedagógico) |
-| scikit-learn | Similitud coseno, split train/test |
+| pandas / numpy | Datos y álgebra lineal |
+| scikit-surprise | SVD por descenso de gradiente (modelo colaborativo) |
+| scipy | `svds`, en el notebook (el contraejemplo de la primera versión) |
+| scikit-learn | Similitud coseno en el notebook |
 | matplotlib / seaborn | Gráficos del notebook |
 | Streamlit | Interfaz web y deploy |
-| requests | Llamadas a la API de TMDb (pósters) |
-| TMDb API | Pósters de las películas (opcional) |
+| requests + API de TMDb | Pósters de las películas (opcional) |
 
 ---
 
 ## Referencias
 
-- [MovieLens 100K — GroupLens](https://grouplens.org/datasets/movielens/100k/)
 - [MovieLens 32M — GroupLens](https://grouplens.org/datasets/movielens/32m/)
-- F. Maxwell Harper y Joseph A. Konstan. 2015. *The MovieLens Datasets: History and Context.* ACM Transactions on Interactive Intelligent Systems 5, 4. — la cita que GroupLens pide para quien use los datos
-- [Matrix Factorization Techniques for Recommender Systems — Koren, Bell & Volinsky (2009)](https://datajobs.com/data-science-repo/Recommender-Systems-%5BNetflix%5D.pdf) — el paper del Netflix Prize que popularizó SVD en recomendación
+- F. Maxwell Harper y Joseph A. Konstan. 2015. *The MovieLens Datasets: History and Context.* ACM Transactions on Interactive Intelligent Systems 5, 4. (La cita que GroupLens pide a quien use los datos.)
+- [Matrix Factorization Techniques for Recommender Systems — Koren, Bell & Volinsky (2009)](https://datajobs.com/data-science-repo/Recommender-Systems-%5BNetflix%5D.pdf), el paper del Netflix Prize que popularizó SVD en recomendación.
 - [Streamlit Docs](https://docs.streamlit.io/)
 
 ---
@@ -254,11 +236,10 @@ pytest -v
 
 El código se puede usar libremente bajo la [licencia MIT](LICENSE).
 
-Los datos de MovieLens **no** están bajo la MIT: son de GroupLens y tienen sus propias condiciones de uso.
+Los datos de MovieLens **no** están bajo la MIT: son de GroupLens y tienen sus propias condiciones.
 
-- Los archivos originales del dataset (los `.csv` de MovieLens) no vienen en el repo: se descargan de GroupLens.
-- `modelo/modelo_moderno.pkl` sí trae datos derivados de MovieLens 32M (los ratings filtrados del subconjunto, los títulos y los géneros). Ese archivo se distribuye bajo la [licencia de MovieLens 32M](https://files.grouplens.org/datasets/movielens/ml-32m-README.html), que permite redistribuir los datos y sus transformaciones con la misma licencia, sin uso comercial y citando a GroupLens (la cita está en [Referencias](#referencias)).
-- El repo ya no trae ningún archivo con datos de MovieLens 100K: la licencia de ese dataset no permite redistribuirlos. Para correr el notebook hay que bajarlo de GroupLens.
+- Los archivos originales (los `.csv`) no vienen en el repo: se descargan de GroupLens.
+- `modelo/modelo.pkl` trae datos derivados de MovieLens 32M (los ratings del recorte, los títulos y los géneros). Se distribuye bajo la [licencia de MovieLens 32M](https://files.grouplens.org/datasets/movielens/ml-32m-README.html), que permite redistribuir los datos y sus transformaciones con la misma licencia, sin uso comercial y citando a GroupLens (la cita está en [Referencias](#referencias)).
 
 Los pósters vienen de [TMDb](https://www.themoviedb.org/). Esta app usa la API de TMDb, pero TMDb no la avala ni la certifica.
 
