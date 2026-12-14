@@ -1,8 +1,8 @@
 @echo off
 chcp 65001 > nul
-REM Entrena el catalogo MODERNO (MovieLens 32M) y guarda modelo\modelo_moderno.pkl
+REM Entrena el recomendador con MovieLens 32M y guarda modelo\modelo.pkl
 REM La primera vez descarga el dataset (~240 MB). Tarda varios minutos.
-REM Se le pueden pasar opciones, por ejemplo:  entrenar_moderno.bat --rapido
+REM Se le pueden pasar opciones, por ejemplo:  entrenar.bat --rapido
 REM Python: el .venv del repo si existe; si no, el de Anaconda; si no, el del PATH.
 cd /d %~dp0
 set "PY=python"
@@ -15,7 +15,7 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-"%PY%" entrenar_moderno.py %*
+"%PY%" entrenar.py %*
 if errorlevel 1 (
     echo El entrenamiento fallo.
     pause

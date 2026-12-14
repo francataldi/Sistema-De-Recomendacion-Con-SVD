@@ -1,15 +1,15 @@
 """
-Tests del pipeline del catálogo moderno, con datos inventados chiquitos.
+Tests de entrenar.py con datos inventados chiquitos.
 
-Ninguno descarga MovieLens ni entrena un modelo: el SVD se arma a mano con
-FactoresSVD, así los tests tardan milisegundos y no dependen de internet.
+Ninguno descarga MovieLens ni entrena un modelo de verdad: el SVD se arma a
+mano con FactoresSVD, así los tests tardan poco y no dependen de internet.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-import entrenar_moderno as em
+import entrenar as em
 from recomendador import FactoresSVD, SimilitudGeneros
 
 
@@ -102,18 +102,29 @@ def test_evaluar_ranking_modelo_que_acierta_y_popularidad():
     sim = SimilitudGeneros(peliculas, np.eye(30)[:, :5])   # 6..30 sin géneros
 
     # historial: ambos vieron 20..30 (malas). Escondidas: 1..10, todas con 5.
-    # La popularidad (que se calcula sobre el historial) premia a 11..19,
-    # que nadie esconde: de su top 10 solo el décimo puesto cae en 1..10.
+    # La popularidad (que sale del historial) premia a 11..19, que nadie
+    # esconde: de su top 10 solo el décimo puesto cae en 1..10.
     historial = _ratings([(u, m, 2.0) for u in (1, 2) for m in range(20, 31)]
                          + [(9, m, 3.0) for m in range(11, 20) for _ in range(3)])
     evaluacion = _ratings([(u, m, 5.0) for u in (1, 2) for m in range(1, 11)])
 
-    tabla, n = em.evaluar_ranking(modelo, sim, historial, evaluacion, alphas=[1.0])
+    configs = {'svd': {'svd': 1, 'generos': 0, 'popularidad': 0},
+               'pop': {'svd': 0, 'generos': 0, 'popularidad': 1}}
+    tabla, n = em.evaluar_ranking(modelo, sim, historial, evaluacion, configs)
     tabla = tabla.set_index('modelo')
     assert n == 2
-    assert tabla.loc['alpha=1.0', 'Precision@10'] == pytest.approx(1.0)
-    assert tabla.loc['alpha=1.0', 'NDCG@10'] == pytest.approx(1.0)
-    assert tabla.loc['popularidad', 'Precision@10'] == pytest.approx(0.1)
+    assert tabla.loc['svd', 'Precision@10'] == pytest.approx(1.0)
+    assert tabla.loc['svd', 'NDCG@10'] == pytest.approx(1.0)
+    assert tabla.loc['pop', 'Precision@10'] == pytest.approx(0.1)
+    # a las dos personas se les recomienda lo mismo
+    assert tabla.loc['pop', 'peliculas_distintas'] == 10
+
+
+def test_grilla_de_pesos_suma_uno():
+    grilla = em.grilla_de_pesos(0.1)
+    assert len(grilla) == 66
+    assert all(abs(sum(p.values()) - 1) < 1e-9 for p in grilla)
+    assert {'svd': 1.0, 'generos': 0.0, 'popularidad': 0.0} in grilla
 
 
 def test_mejores_con_menos_candidatas_que_k():
@@ -152,20 +163,21 @@ def test_main_de_punta_a_punta_sin_entrenar(tmp_path, monkeypatch):
                            escala=escala)
 
     monkeypatch.setattr(em, 'CARPETA_ML32M', str(datos))
-    monkeypatch.setattr(em, 'RUTA_PKL', str(tmp_path / 'modelo_moderno.pkl'))
+    monkeypatch.setattr(em, 'RUTA_PKL', str(tmp_path / 'modelo.pkl'))
     monkeypatch.setattr(em, 'RUTA_METRICAS', str(tmp_path / 'metricas.json'))
     monkeypatch.setattr(em, 'entrenar_svd', factores_al_azar)
 
     assert em.main(['--desde', '2000-01-01', '--min-pelicula', '5',
-                    '--min-usuario', '5', '--ks', '2,3']) == 0
+                    '--min-usuario', '5', '--ks', '2,3', '--usuarios-nuevos', '20']) == 0
 
     import pickle
-    with open(tmp_path / 'modelo_moderno.pkl', 'rb') as f:
+    with open(tmp_path / 'modelo.pkl', 'rb') as f:
         obj = pickle.load(f)
-    for clave in ['modelo_svd', 'similitud_df', 'movies', 'ratings', 'alpha', 'k',
-                  'catalogo', 'nombre_catalogo', 'nota_catalogo', 'metricas']:
+    for clave in ['modelo_svd', 'similitud_df', 'movies', 'ratings', 'pesos', 'k',
+                  'reg_usuario_nuevo', 'metricas']:
         assert clave in obj
     assert obj['k'] in (2, 3)
-    assert 0.0 <= obj['alpha'] <= 1.0
+    assert sum(obj['pesos'].values()) == pytest.approx(1.0)
+    assert obj['reg_usuario_nuevo'] in em.REGS_USUARIO_NUEVO
     assert set(obj['movies']['movieId']) == set(obj['ratings']['movieId'])
     assert (tmp_path / 'metricas.json').exists()
