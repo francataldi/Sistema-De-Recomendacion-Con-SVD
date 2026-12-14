@@ -8,6 +8,8 @@ import requests
 import streamlit as st
 
 from recomendador import (
+    PESOS_POR_DEFECTO,
+    REG_USUARIO_NUEVO,
     anio_de_titulo,
     buscar_peliculas,
     cantidad_de_ratings,
@@ -25,22 +27,21 @@ st.set_page_config(
     layout="centered",
 )
 
-RUTA_MODELO = os.path.join(os.path.dirname(__file__), 'modelo', 'modelo_moderno.pkl')
+RUTA_MODELO = os.path.join(os.path.dirname(__file__), 'modelo', 'modelo.pkl')
 MINIMO_SEMILLAS = 3        # cuántas películas hay que puntuar para recomendar
 CANTIDAD_POPULARES = 12    # películas que se ofrecen para puntuar de arranque
 CANTIDAD_RECOMENDACIONES = 10
 
 if not os.path.exists(RUTA_MODELO):
     st.error(
-        "No se encontró el modelo entrenado (`modelo/modelo_moderno.pkl`).\n\n"
-        "Generalo con `entrenar_moderno.bat` y después volvé a lanzar la app."
+        "No se encontró el modelo entrenado (`modelo/modelo.pkl`).\n\n"
+        "Generalo con `entrenar.bat` y después volvé a lanzar la app."
     )
     st.stop()
 
 
 # ── Carga del modelo pre-entrenado ───────────────────────────
-# La app NO entrena nada: carga el modelo que generó entrenar_moderno.py.
-# @st.cache_resource hace que el pickle se lea una sola vez.
+# la app no entrena nada, solo lee el pickle que deja entrenar.py
 @st.cache_resource
 def cargar_modelo(ruta):
     with open(ruta, 'rb') as f:
@@ -53,7 +54,8 @@ modelo_svd = datos['modelo_svd']      # factores del SVD ya entrenado
 similitud_df = datos['similitud_df']  # similitud coseno de géneros entre películas
 movies = datos['movies']              # títulos y géneros
 ratings = datos['ratings']            # historial de ratings
-ALPHA = datos['alpha']                # alpha óptimo (según NDCG@10 en validación)
+PESOS = datos.get('pesos', PESOS_POR_DEFECTO)           # mezcla svd / géneros / popularidad
+REG_NUEVO = datos.get('reg_usuario_nuevo', REG_USUARIO_NUEVO)
 K_FACTORES = datos['k']               # cantidad de factores latentes del SVD
 NOMBRE_DATASET = datos.get('nombre_dataset', 'MovieLens 32M')
 LINK_DATASET = datos.get('link_dataset', 'https://grouplens.org/datasets/movielens/32m/')
@@ -62,7 +64,7 @@ ANIO_MAX = int(pd.to_numeric(movies['title'].map(anio_de_titulo), errors='coerce
 
 @st.cache_resource
 def popularidad_de(ruta):
-    """Cantidad de ratings por película (desempata recomendaciones iguales)."""
+    """Cantidad de ratings por película."""
     return cantidad_de_ratings(ratings)
 
 
@@ -78,9 +80,8 @@ POPULARIDAD = popularidad_de(RUTA_MODELO)
 
 
 # ── Pósters vía API de TMDb ──────────────────────────────────
-# La API key NUNCA va en el código: se lee de st.secrets, que Streamlit
-# toma de .streamlit/secrets.toml en local (ignorado por git) o del panel
-# de Secrets en Streamlit Cloud. Sin key, la app funciona sin pósters.
+# la key se lee de .streamlit/secrets.toml (no se sube a git);
+# sin key la app anda igual, solo que sin pósters
 
 def obtener_api_key_tmdb():
     try:
@@ -155,9 +156,7 @@ API_KEY_TMDB = obtener_api_key_tmdb()
 
 
 # ── Cómo se muestra cada película ────────────────────────────
-# Un color fijo por género (los badges de Streamlit tienen una paleta
-# limitada, así que algunos géneros comparten color, pero cada género
-# tiene SIEMPRE el mismo) y su nombre en castellano.
+# nombre en castellano y un color fijo por género
 GENEROS = {
     'Action': ('Acción', 'red'),          'Adventure': ('Aventura', 'orange'),
     'Animation': ('Animación', 'violet'), 'Children': ('Infantil', 'green'),
@@ -169,8 +168,7 @@ GENEROS = {
     'Sci-Fi': ('Ciencia ficción', 'blue'), 'Thriller': ('Suspenso', 'orange'),
     'War': ('Bélica', 'gray'),            'Western': ('Western', 'orange'),
 }
-# columnas de género que usa el modelo (IMAX y "sin género" también están,
-# pero no son géneros que a alguien le digan algo, así que no se muestran)
+# IMAX y "sin género" no se muestran
 GENERO_COLS = [c for c in movies.columns if c in GENEROS]
 
 generos_por_id = movies.set_index('movieId')[GENERO_COLS]
@@ -259,21 +257,13 @@ def mostrar_perfil_de_generos(ratings_usuario, titulo_expander):
         )
 
 
-def explicaciones_para(recomendaciones, ratings_usuario, quien, por_peso=False):
-    """
-    Texto de 'por qué te recomiendo esto' para cada película recomendada,
-    con explicar_recomendacion() del módulo compartido. 'quien' completa la
-    frase: "que puntuaste" o "que este usuario puntuó".
-    Devuelve un dict movieId -> texto.
-    """
+def explicaciones_para(recomendaciones, ratings_usuario):
+    """'Por qué' de cada recomendación: dict movieId -> texto."""
     textos = {}
     for m in recomendaciones['movieId']:
-        exp = explicar_recomendacion(similitud_df, ratings_usuario, m, por_peso=por_peso)
-        if exp is None:
-            continue
-        mid_similar, _, rating = exp
-        textos[m] = (f"Parecida a **{titulo_lindo(titulo_de[mid_similar])}**, "
-                     f"{quien} con {estrellas(rating)}")
+        exp = explicar_recomendacion(modelo_svd, similitud_df, ratings_usuario, m)
+        if exp is not None:
+            textos[m] = f"A quienes les gustó **{titulo_lindo(titulo_de[exp[0]])}** también les gusta esta"
     return textos
 
 
@@ -283,8 +273,6 @@ def mostrar_recomendaciones(resultado, con_puntaje=False):
     st.subheader(resultado['titulo'])
     st.markdown(resultado['subtitulo'])
 
-    # todos los pósters primero (con caché: solo la primera vez por
-    # película se le pide de verdad a TMDb)
     posters = posters_de(recomendaciones)
 
     POR_FILA = 5
@@ -306,8 +294,6 @@ def mostrar_recomendaciones(resultado, con_puntaje=False):
 
 
 # ── Puntuar películas (usuario nuevo) ────────────────────────
-# Las opciones guardan el número (lo que usa el modelo) y se muestran con
-# palabras, que se entienden sin pensar en escalas.
 OPCIONES_PUNTAJE = ['No puntuar', '1', '2', '3', '4', '5']
 ETIQUETAS_PUNTAJE = {
     'No puntuar': 'No la vi',
@@ -357,8 +343,6 @@ def mostrar_tarjetas_puntuables(peliculas):
         for col, (_, fila) in zip(columnas, filas[inicio:inicio + POR_FILA]):
             mid = int(fila['movieId'])
             clave = f"sem_punt_{mid}"
-            # el selector arranca desde la lista la primera vez que aparece
-            # (después manda su propio estado)
             if clave not in st.session_state:
                 st.session_state[clave] = str(carrito[mid]) if mid in carrito else 'No puntuar'
             with col:
@@ -386,9 +370,8 @@ tab_nuevo, tab_existente = st.tabs(["🍿 Recomendame películas", "🔬 Cómo f
 
 with tab_nuevo:
     # ── Usuario nuevo (cold start) ───────────────────────────
-    # El modelo colaborativo no sabe nada de alguien que no estaba en el
-    # entrenamiento, así que le pedimos que puntúe algunas películas
-    # ("semillas") y recomendamos SOLO con el modelo de contenido.
+    # con las películas que puntúa le armamos un vector de gustos al vuelo
+    # (ver recomendar_para_usuario_nuevo) y se recomienda con la misma mezcla
     if 'carrito_semillas' not in st.session_state:
         st.session_state['carrito_semillas'] = {}
     carrito = st.session_state['carrito_semillas']
@@ -445,18 +428,15 @@ with tab_nuevo:
         else:
             semillas = dict(carrito)
             recomendaciones = recomendar_para_usuario_nuevo(
-                similitud_df, movies, semillas, n=CANTIDAD_RECOMENDACIONES,
-                desempate=POPULARIDAD,
+                modelo_svd, similitud_df, movies, semillas, POPULARIDAD,
+                pesos=PESOS, reg=REG_NUEVO, n=CANTIDAD_RECOMENDACIONES,
             )
-            # se guarda en session_state para que sobreviva a los reruns
-            # (cada interacción con un widget vuelve a correr todo el script)
+            # en session_state para que no se pierda en cada rerun
             st.session_state['resultado_nuevo'] = {
                 'recomendaciones': recomendaciones,
                 'titulo': "🍿 Te recomendamos estas películas",
                 'subtitulo': "Están ordenadas de la que más te puede gustar a la que menos.",
-                'explicaciones': explicaciones_para(
-                    recomendaciones, pd.Series(semillas), "que puntuaste", por_peso=True,
-                ),
+                'explicaciones': explicaciones_para(recomendaciones, pd.Series(semillas, dtype=float)),
             }
 
     if 'resultado_nuevo' in st.session_state:
@@ -469,11 +449,13 @@ with tab_nuevo:
 with tab_existente:
     # ── Usuario del dataset: el modelo híbrido completo ──────
     st.markdown(
-        "Para alguien nuevo la app solo puede comparar **géneros**: busca películas "
-        "parecidas a las que puntuaste. Con las personas que ya estaban en los datos "
-        "puede hacer algo más: además mira **qué les gustó a otras personas con gustos "
-        "parecidos** (eso es el SVD). Acá podés elegir a una de esas personas "
-        "(son anónimas, solo tienen un número) y ver qué le recomendaría el sistema."
+        "Cada película recibe un puntaje que mezcla tres cosas:\n\n"
+        "1. **Gustos parecidos (SVD):** qué tanto les gustó a personas que puntúan parecido a vos.\n"
+        "2. **Géneros:** qué tanto se parece a lo que ya puntuaste.\n"
+        "3. **Popularidad:** cuánta gente la vio. Sin esto, el sistema recomienda joyitas "
+        "que casi nadie conoce.\n\n"
+        "Acá podés elegir a una persona real de los datos (son anónimas, solo tienen un "
+        "número) y ver qué le recomendaría el sistema."
     )
 
     ids_usuarios = sorted(ratings['userId'].unique().tolist())
@@ -513,17 +495,21 @@ with tab_existente:
     )
 
     with st.expander("⚙️ Opciones avanzadas"):
-        alpha = st.slider(
-            label="Alpha: cuánto pesa lo que les gustó a personas parecidas",
-            min_value=0.0, max_value=1.0, value=float(ALPHA), step=0.1, key='alpha',
-            help=f"0 = solo géneros · 1 = solo personas parecidas · {ALPHA} = el valor que mejor anduvo",
-        )
         st.caption(
-            f"Con alpha = {alpha:.1f}: {int(round(alpha * 100))}% personas parecidas (SVD con "
-            f"{K_FACTORES} factores) y {int(round((1 - alpha) * 100))}% géneros. El valor {ALPHA} "
-            "se eligió porque fue el que mejor ordenó las recomendaciones en un conjunto de "
-            "validación (métrica NDCG@10)."
+            f"Cuánto pesa cada cosa en el puntaje. Los valores de arranque ({PESOS['svd']:.1f} / "
+            f"{PESOS['generos']:.1f} / {PESOS['popularidad']:.1f}) son los que mejor ordenaron las "
+            "recomendaciones en datos que el modelo no vio. Si los cambiás se reparten para que sumen 100%."
         )
+        pesos_elegidos = {
+            'svd': st.slider("Gustos parecidos (SVD)", 0.0, 1.0, float(PESOS['svd']), 0.1, key='peso_svd',
+                             help=f"Un SVD con {K_FACTORES} factores."),
+            'generos': st.slider("Géneros", 0.0, 1.0, float(PESOS['generos']), 0.1, key='peso_generos'),
+            'popularidad': st.slider("Popularidad", 0.0, 1.0, float(PESOS['popularidad']), 0.1,
+                                     key='peso_popularidad'),
+        }
+        if sum(pesos_elegidos.values()) == 0:
+            st.warning("Con todo en 0 no hay con qué ordenar: uso los valores de arranque.")
+            pesos_elegidos = dict(PESOS)
         n_recomendaciones = st.number_input(
             "Cantidad de recomendaciones", min_value=5, max_value=20,
             value=CANTIDAD_RECOMENDACIONES, step=5, key='n_recomendaciones',
@@ -532,8 +518,8 @@ with tab_existente:
     if st.button("🔍 Ver sus recomendaciones", type="primary", width='stretch', key="btn_existente"):
         historial = vistas_usuario.set_index('movieId')['rating']
         recomendaciones = recomendar_hibrido(
-            modelo_svd, similitud_df, movies, historial,
-            userId=userId, alpha=alpha, n=n_recomendaciones, desempate=POPULARIDAD,
+            modelo_svd, similitud_df, movies, historial, userId, POPULARIDAD,
+            pesos=pesos_elegidos, n=n_recomendaciones,
         )
         if recomendaciones is None:
             st.error(f"El usuario {userId} no tiene películas puntuadas.")
@@ -541,13 +527,11 @@ with tab_existente:
             st.session_state['resultado_existente'] = {
                 'recomendaciones': recomendaciones,
                 'titulo': f"Recomendaciones para el usuario {userId}",
-                'subtitulo': (
-                    f"Con alpha = **{alpha:.1f}**: {int(round(alpha * 100))}% personas parecidas, "
-                    f"{int(round((1 - alpha) * 100))}% géneros."
-                ),
-                'explicaciones': explicaciones_para(
-                    recomendaciones, historial, "que este usuario puntuó",
-                ),
+                'subtitulo': "Pesos: " + " · ".join(
+                    f"{nombre} {round(100 * pesos_elegidos[k] / sum(pesos_elegidos.values()))}%"
+                    for k, nombre in [('svd', 'gustos parecidos'), ('generos', 'géneros'),
+                                      ('popularidad', 'popularidad')]),
+                'explicaciones': explicaciones_para(recomendaciones, historial),
             }
 
     if 'resultado_existente' in st.session_state:

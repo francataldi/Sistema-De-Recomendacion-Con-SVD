@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Tests de flujo de la app de Streamlit (app.py) con AppTest, sobre el modelo
-real que viene en el repo (modelo/modelo_moderno.pkl, MovieLens 32M).
+real que viene en el repo (modelo/modelo.pkl).
 
 Cubre las dos pestañas:
   - "🍿 Recomendame películas": puntuar las más vistas o buscar, la lista
@@ -29,7 +29,7 @@ RUTA = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, RUTA)
 os.chdir(RUTA)
 APP = os.path.join(RUTA, "app.py")
-RUTA_MODELO = os.path.join(RUTA, "modelo", "modelo_moderno.pkl")
+RUTA_MODELO = os.path.join(RUTA, "modelo", "modelo.pkl")
 
 GODFATHER = 858   # "Godfather, The (1972)" en MovieLens
 
@@ -170,7 +170,7 @@ def test_3_o_mas_recomienda_con_explicacion():
     # no recomienda las que ya puntuaste
     assert not set(recomendaciones["movieId"]) & set(carrito(at))
     assert any("Te recomendamos" in s.value for s in at.subheader)
-    assert [c for c in at.caption if "Parecida a" in str(c.value)], "Faltan los 'por qué'"
+    assert [c for c in at.caption if "también les gusta" in str(c.value)], "Faltan los 'por qué'"
 
 
 def test_busqueda_sin_resultados_avisa():
@@ -197,23 +197,35 @@ def test_empezar_de_nuevo_borra_todo():
 
 # ── Pestaña "Cómo funciona por dentro" ────────────────────────
 
-def test_usuario_del_dataset_recomienda_con_medias_estrellas():
+def test_usuario_del_dataset_recomienda():
     at = app_fresca()
     at.button(key="btn_existente").click().run()
     assert not at.exception
     assert any("Recomendaciones para el usuario" in s.value for s in at.subheader)
-    explicaciones = [str(c.value) for c in at.caption if "Parecida a" in str(c.value)]
-    assert explicaciones
-    # medias estrellas con coma, nunca con punto
-    assert not any(".5★" in e for e in explicaciones)
+    assert [c for c in at.caption if "también les gusta" in str(c.value)]
+    recomendaciones = at.session_state["resultado_existente"]["recomendaciones"]
+    with open(RUTA_MODELO, "rb") as f:
+        ratings = pickle.load(f)["ratings"]
+    vistas = set(ratings.loc[ratings["userId"] == at.session_state["user_id"], "movieId"])
+    assert not set(recomendaciones["movieId"]) & vistas
 
 
-def test_las_recomendaciones_sobreviven_a_mover_alpha():
+def test_las_recomendaciones_sobreviven_a_mover_los_pesos():
     at = app_fresca()
     at.button(key="btn_existente").click().run()
-    at.slider(key="alpha").set_value(0.5).run()
+    at.slider(key="peso_svd").set_value(1.0).run()
     assert not at.exception
     assert "resultado_existente" in at.session_state, "Las recomendaciones desaparecieron tras un rerun"
+
+
+def test_pesos_en_cero_no_rompen():
+    at = app_fresca()
+    for key in ("peso_svd", "peso_generos", "peso_popularidad"):
+        at.slider(key=key).set_value(0.0).run()
+    assert any("todo en 0" in str(w.value) for w in at.warning)
+    at.button(key="btn_existente").click().run()
+    assert not at.exception
+    assert "resultado_existente" in at.session_state
 
 
 def test_usuario_al_azar(ids_usuarios):
@@ -232,7 +244,7 @@ def test_sin_modelo_explica_como_generarlo(tmp_path):
     at.secrets["TMDB_API_KEY"] = ""
     at.run()
     assert not at.exception
-    assert any("entrenar_moderno.bat" in str(e.value) for e in at.error)
+    assert any("entrenar.bat" in str(e.value) for e in at.error)
 
 
 # ── Modelo chico inventado: géneros raros y sin tmdbId ────────
@@ -262,9 +274,9 @@ def test_modelo_sin_tmdb_ni_imax(tmp_path):
     obj = {
         'modelo_svd': modelo,
         'similitud_df': SimilitudGeneros(movies['movieId'], movies[generos].to_numpy()),
-        'movies': movies, 'ratings': ratings, 'alpha': 0.6, 'k': k,
+        'movies': movies, 'ratings': ratings, 'k': k,
     }
-    with open(tmp_path / "modelo" / "modelo_moderno.pkl", "wb") as f:
+    with open(tmp_path / "modelo" / "modelo.pkl", "wb") as f:
         pickle.dump(obj, f)
 
     at = AppTest.from_file(str(tmp_path / "app.py"), default_timeout=60)
