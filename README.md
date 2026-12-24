@@ -132,6 +132,15 @@ Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. 
 | Solo géneros (lo que hacía la primera versión) | 0,093 | 0,101 | 1.404 |
 | **Vector de gustos estimado + la misma mezcla** | **0,405** | **0,428** | **88** |
 
+**¿Puede ser casualidad?** Volvimos a sortear 2.000 veces a las personas medidas (bootstrap) para ver cuánto se mueve la ventaja de la mezcla sobre recomendar lo más visto. En los dos casos el intervalo del 95% queda lejos del cero:
+
+| Ventaja de la mezcla en NDCG@10 | Diferencia | Intervalo del 95% |
+|---|---|---|
+| Personas que estaban en los datos (3.000) | +0,046 | +0,041 a +0,052 |
+| Personas nuevas (500) | +0,028 | +0,016 a +0,040 |
+
+Repetimos con otras cuatro semillas del SVD y la mezcla dio entre 0,174 y 0,177, siempre arriba del 0,131 de lo más visto. Con otros cuatro grupos de 500 personas nuevas la ventaja fue de 0,019 a 0,030, y en ninguno el intervalo tocó el cero. En el RMSE, el SVD le saca 0,086 estrellas a los sesgos (entre 0,083 y 0,090). Nada de esto se usó para elegir el modelo. Las cuentas las hace `intervalos.py` y quedan en `modelo/intervalos.json`.
+
 Cómo leerlo:
 
 - Para predecir estrellas, el SVD le gana claro a los dos baselines.
@@ -164,11 +173,13 @@ Sistema-De-Recomendacion-Con-SVD/
 │
 ├── modelo/
 │   ├── modelo.pkl               ← el modelo que usa la app (lo genera entrenar.py)
-│   └── metricas.json            ← sus métricas de validación y test
+│   ├── metricas.json            ← sus métricas de validación y test
+│   └── intervalos.json          ← los intervalos de confianza (los genera intervalos.py)
 │
 ├── main.ipynb                   ← todo el desarrollo, explicado paso a paso
 ├── entrenar.py                  ← hace de corrido lo del notebook y guarda el modelo
 ├── entrenar.bat                 ← lo corre en Windows con doble click
+├── intervalos.py                ← mide cuánto pueden variar esas métricas
 ├── recomendador.py              ← la lógica de recomendar (la usan la app, entrenar.py y el notebook)
 ├── app.py                       ← interfaz Streamlit
 ├── test_app_flujos.py           ← tests de la app (pytest + AppTest)
