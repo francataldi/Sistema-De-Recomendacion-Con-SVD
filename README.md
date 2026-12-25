@@ -1,12 +1,34 @@
-# 🎬 Sistema de Recomendación Híbrido con SVD
+<div align="center">
+
+# 🎬 ¿Qué película veo?
+
+**Puntuás tres películas que viste y un recomendador te sugiere diez más. Por dentro mezcla un SVD, los géneros y la popularidad, con todo elegido y medido con datos que el modelo no vio.**
 
 [![tests](https://github.com/francataldi/Sistema-De-Recomendacion-Con-SVD/actions/workflows/tests.yml/badge.svg)](https://github.com/francataldi/Sistema-De-Recomendacion-Con-SVD/actions/workflows/tests.yml)
 ![python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
+![datos](https://img.shields.io/badge/MovieLens-32M-e4572e)
 ![licencia](https://img.shields.io/badge/licencia-MIT-lightgrey)
 
-> Proyecto de portafolio · Licenciatura en Ciencias de Datos · UBA · 3er año
+### [▶ Probar la app](https://sistema-de-recomendacion-con-svd.streamlit.app/)
 
-**Demo en vivo:** [sistema-de-recomendacion-con-svd.streamlit.app](https://sistema-de-recomendacion-con-svd.streamlit.app/)
+<sub>No hay que instalar nada. Si la app estaba dormida, tarda unos segundos en despertarse.</sub>
+
+<sub>Proyecto de portfolio · Licenciatura en Ciencias de Datos · UBA</sub>
+
+</div>
+
+---
+
+## En 30 segundos
+
+- Usa **1,57 millones de ratings** de MovieLens 32M: 9.913 personas y 4.489 películas, de 1902 a 2023. El **96,5%** de los pares persona-película no tiene rating: ese vacío es el problema.
+- Para predecir **cuántas estrellas** le pondrías a una película, el SVD tiene un error típico (RMSE) de 0,756 estrellas, contra 0,842 de un modelo que solo mira promedios.
+- Para armar el **top 10**, el SVD solo pierde por lejos contra recomendarle a todos lo más visto (NDCG@10 de 0,027 contra 0,131). La gente puntúa sobre todo películas conocidas, y lo popular acierta mucho.
+- Mezclando **40% SVD, 10% géneros y 50% popularidad** se gana a las dos cosas: NDCG@10 de **0,178** (entre 0,170 y 0,186), y a 3.000 personas les recomienda 251 películas distintas en total, contra 102 de "lo más visto".
+- Para alguien **nuevo**, que solo puntuó 3 películas, se le estima un vector de gustos en el momento. Le gana a lo más visto por 0,028 de NDCG@10 (entre 0,016 y 0,040).
+- `k`, los pesos y la regularización se eligieron con un conjunto de **validación**; el test no se usó para elegir nada.
+
+Las palabras técnicas están explicadas en el [glosario](#glosario).
 
 ---
 
@@ -104,7 +126,7 @@ La primera versión usaba `scipy.sparse.linalg.svds` sobre la matriz rellenando 
 
 ## Resultados
 
-Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. `k`, los pesos de la mezcla y λ se eligen mirando validación; test se usa **una sola vez** al final. Los números son los de test y salen de `modelo/metricas.json`.
+Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. `k`, los pesos de la mezcla y λ se eligen mirando validación; test no se usa para elegir nada, solo para reportar (en test se midieron la mezcla nueva y, para comparar, la de la primera versión). Los números son los de test y salen de `modelo/metricas.json`.
 
 **Predicción de rating** (¿cuántas estrellas le pondría esta persona a esta película?), con RMSE, el error típico en estrellas:
 
@@ -114,15 +136,15 @@ Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. 
 | Promedio + sesgo de la persona + sesgo de la película | 0,842 |
 | **SVD (k = 50)** | **0,756** |
 
-**Top 10 para personas que estaban en los datos**, medido en 3.000 personas (relevante = algo que puntuó con 4 o más en los datos escondidos). "Películas distintas" es cuántas películas aparecen sumando los top 10 de las 3.000: si da poco, se le recomienda lo mismo a todos.
+**Top 10 para personas que estaban en los datos**, medido en 3.000 personas (entre paréntesis, el intervalo del 95%) (relevante = algo que puntuó con 4 o más en los datos escondidos). "Películas distintas" es cuántas películas aparecen sumando los top 10 de las 3.000: si da poco, se le recomienda lo mismo a todos.
 
 | Cómo se ordena | Precision@10 | Recall@10 | NDCG@10 | Películas distintas |
 |---|---|---|---|---|
 | Solo géneros | 0,008 | 0,011 | 0,011 | 984 |
 | Solo SVD | 0,019 | 0,022 | 0,027 | 901 |
 | SVD 0,7 + géneros 0,3 (la mezcla de la primera versión) | 0,030 | 0,046 | 0,050 | 1.163 |
-| Lo más visto (lo mismo para todos) | 0,081 | 0,116 | 0,131 | 102 |
-| **Mezcla con popularidad (0,4 / 0,1 / 0,5)** | **0,111** | **0,161** | **0,178** | **251** |
+| Lo más visto (lo mismo para todos) | 0,081 | 0,116 | 0,131 (0,125 a 0,138) | 102 |
+| **Mezcla con popularidad (0,4 / 0,1 / 0,5)** | **0,111** | **0,161** | **0,178 (0,170 a 0,186)** | **251** |
 
 **Top 10 para personas nuevas**: 500 personas que el modelo nunca vio, cada una con solo 3 películas puntuadas.
 
@@ -155,11 +177,30 @@ Cómo leerlo:
 | | Primera versión | Ahora |
 |---|---|---|
 | Datos | MovieLens 100K (hasta 1998) | MovieLens 32M, recorte desde 2018 (películas hasta 2023) |
-| Elección de `k` y de los pesos | mirando el mismo test que después se reportaba | con un conjunto de validación aparte; test una sola vez |
+| Elección de `k` y de los pesos | mirando el mismo test que después se reportaba | con un conjunto de validación aparte; test solo para reportar |
 | Cómo se ordena | 70% SVD + 30% géneros | 40% SVD + 10% géneros + 50% popularidad |
 | Personas nuevas | solo géneros | vector de gustos estimado con sus puntajes + la misma mezcla |
 | El "por qué" de cada recomendación | la película más parecida en géneros | la película que te gustó más parecida según el SVD (les gusta a las mismas personas) |
 | App | dos pestañas técnicas, sliders en la barra lateral | tres pasos numerados, puntajes en palabras, lo técnico en una pestaña aparte |
+
+---
+
+## Glosario
+
+| Palabra | Qué quiere decir |
+|---|---|
+| **Rating** | Las estrellas (de 0,5 a 5) que una persona le puso a una película. |
+| **Filtrado colaborativo** | Recomendar mirando qué les gustó a personas con gustos parecidos, sin saber nada de la película. |
+| **SVD / factorización de matrices** | Resumir a cada persona y a cada película en un vector de `k` números ("factores latentes") de forma que el producto de los dos se parezca al rating. |
+| **Factores latentes** | Los `k` números de cada vector. Nadie les pone nombre: el algoritmo los descubre solo. |
+| **Cold start** | El problema de recomendarle a alguien que el modelo nunca vio. |
+| **Regularización (λ)** | Un freno que no deja que los números del modelo se vayan a cualquier lado cuando hay pocos datos. |
+| **Train / validación / test** | Tres partes de los datos: con una se entrena, con otra se eligen las perillas y con la última se mide al final, con datos que no se usaron para elegir nada. |
+| **RMSE** | El error típico de la predicción, en estrellas. Más bajo es mejor. |
+| **Precision@10 / Recall@10** | De las 10 recomendadas, qué parte acertó / de las que le gustaron a la persona, qué parte apareció en las 10. |
+| **NDCG@10** | Como Precision@10, pero premia más los aciertos que aparecen arriba de todo. Va de 0 a 1. |
+| **Baseline** | Una solución simple contra la que medirse. Acá: el promedio para las estrellas, y lo más visto para el top 10. |
+| **Bootstrap / intervalo del 95%** | Volver a sortear muchas veces a las personas medidas para ver cuánto se movería el resultado por azar. |
 
 ---
 
