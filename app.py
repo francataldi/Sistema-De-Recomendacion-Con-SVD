@@ -41,7 +41,8 @@ if not os.path.exists(RUTA_MODELO):
 
 
 # ── Carga del modelo pre-entrenado ───────────────────────────
-# la app no entrena nada, solo lee el pickle que deja entrenar.py
+# La app NO entrena nada: carga el modelo que generó entrenar.py.
+# @st.cache_resource hace que el pickle se lea una sola vez.
 @st.cache_resource
 def cargar_modelo(ruta):
     with open(ruta, 'rb') as f:
@@ -64,7 +65,7 @@ ANIO_MAX = int(pd.to_numeric(movies['title'].map(anio_de_titulo), errors='coerce
 
 @st.cache_resource
 def popularidad_de(ruta):
-    """Cantidad de ratings por película (desempata recomendaciones iguales)."""
+    """Cantidad de ratings por película: es un ingrediente de la mezcla y además desempata."""
     return cantidad_de_ratings(ratings)
 
 
@@ -262,7 +263,11 @@ def mostrar_perfil_de_generos(ratings_usuario, titulo_expander):
 
 
 def explicaciones_para(recomendaciones, ratings_usuario):
-    """'Por qué' de cada recomendación: dict movieId -> texto."""
+    """
+    Texto de 'por qué te recomiendo esto' para cada película recomendada: con
+    explicar_recomendacion() se busca, entre las que la persona puntuó bien,
+    la que más se le parece. Devuelve un dict movieId -> texto.
+    """
     textos = {}
     for m in recomendaciones['movieId']:
         exp = explicar_recomendacion(modelo_svd, similitud_df, ratings_usuario, m)
@@ -380,8 +385,10 @@ tab_nuevo, tab_existente = st.tabs(["🍿 Recomendame películas", "🔬 Cómo f
 
 with tab_nuevo:
     # ── Usuario nuevo (cold start) ───────────────────────────
-    # con las películas que puntúa le armamos un vector de gustos al vuelo
-    # (ver recomendar_para_usuario_nuevo) y se recomienda con la misma mezcla
+    # El SVD no tiene un vector de gustos para alguien que no estaba en el
+    # entrenamiento, así que le pedimos que puntúe algunas películas
+    # ("semillas"), le estimamos ese vector en el momento y recomendamos con
+    # la misma mezcla que para cualquiera (ver recomendar_para_usuario_nuevo).
     if 'carrito_semillas' not in st.session_state:
         st.session_state['carrito_semillas'] = {}
     carrito = st.session_state['carrito_semillas']

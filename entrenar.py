@@ -42,6 +42,8 @@ URL_ML32M = 'https://files.grouplens.org/datasets/movielens/ml-32m.zip'
 RUTA_PKL = os.path.join(RAIZ, 'modelo', 'modelo.pkl')
 RUTA_METRICAS = os.path.join(RAIZ, 'modelo', 'metricas.json')
 
+# géneros de MovieLens 32M: los 18 de siempre, IMAX, y "(no genres listed)"
+# para las que no tienen ninguno
 GENEROS = ['Action', 'Adventure', 'Animation', 'Children', 'Comedy', 'Crime',
            'Documentary', 'Drama', 'Fantasy', 'Film-Noir', 'Horror', 'IMAX',
            'Musical', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'War',
@@ -66,6 +68,7 @@ def _ruta_legible(ruta):
 # ── 1 y 2. Datos y recorte ────────────────────────────────────
 
 def descargar_si_falta(carpeta=CARPETA_ML32M, url=URL_ML32M):
+    """Baja y descomprime MovieLens 32M si todavía no está en disco (~240 MB)."""
     if os.path.exists(os.path.join(carpeta, 'ratings.csv')):
         return
     os.makedirs(CARPETA_DATOS, exist_ok=True)
@@ -96,7 +99,11 @@ def descargar_si_falta(carpeta=CARPETA_ML32M, url=URL_ML32M):
 
 
 def cargar(carpeta=CARPETA_ML32M, desde=None):
-    """ratings.csv (de a 4 millones de filas, filtrando por fecha), movies.csv y links.csv."""
+    """
+    Lee ratings.csv, movies.csv y links.csv. Para no tener 32 millones de
+    filas en memoria más de lo necesario, ratings.csv se lee de a 4 millones
+    y el filtro por fecha se aplica apenas se lee cada pedazo.
+    """
     trozos = pd.read_csv(
         os.path.join(carpeta, 'ratings.csv'),
         dtype={'userId': 'int32', 'movieId': 'int32', 'rating': 'float32', 'timestamp': 'int64'},
@@ -115,8 +122,10 @@ def cargar(carpeta=CARPETA_ML32M, desde=None):
 
 def _nucleo(ratings, min_pelicula, min_usuario, max_vueltas=20):
     """
-    Saca películas y personas con pocos ratings, y repite hasta que no cambie
-    nada: al sacar películas hay personas que bajan del mínimo, y al revés.
+    Saca películas con pocos ratings y personas con pocos ratings, y repite:
+    al sacar películas algunas personas bajan del mínimo, y al revés. Se
+    repite hasta que no cambie nada (lo que en la literatura se llama
+    "k-core").
     """
     for _ in range(max_vueltas):
         n_antes = len(ratings)
@@ -130,7 +139,16 @@ def _nucleo(ratings, min_pelicula, min_usuario, max_vueltas=20):
 
 
 def filtrar(ratings, min_pelicula=50, min_usuario=20, max_usuarios=10_000, semilla=42):
-    """El recorte: núcleo con los mínimos y, si sobran, una muestra al azar de personas."""
+    """
+    Recorte manejable de los ratings:
+
+    - películas con al menos min_pelicula ratings (con menos, ni el SVD
+      aprende algo útil de ellas ni nadie las reconoce),
+    - personas con al menos min_usuario ratings,
+    - si quedan más de max_usuarios personas, una muestra al azar de ellas
+      (al azar y no "las que más puntuaron", para no sesgar hacia gente rara
+      que puntuó miles de películas).
+    """
     ratings = _nucleo(ratings, min_pelicula, min_usuario)
     usuarios = ratings['userId'].unique()
     if len(usuarios) > max_usuarios:
@@ -141,7 +159,11 @@ def filtrar(ratings, min_pelicula=50, min_usuario=20, max_usuarios=10_000, semil
 
 
 def armar_movies(movies, links, ids):
-    """movieId, title, una columna 0/1 por género, el año y el tmdbId (para los pósters)."""
+    """
+    Tabla de películas con el formato que usa la app: movieId, title, una
+    columna 0/1 por género, el año y el tmdbId (con el tmdbId la app pide el
+    póster exacto, sin buscar por título).
+    """
     m = movies[movies['movieId'].isin(ids)].copy()
     dummies = m['genres'].str.get_dummies(sep='|').reindex(columns=GENEROS, fill_value=0)
     m = pd.concat([m[['movieId', 'title']], dummies.astype('int8')], axis=1)
@@ -166,6 +188,7 @@ def dividir(ratings, frac_val=0.1, frac_test=0.1, semilla=42):
 # ── 3. Modelos y métricas ─────────────────────────────────────
 
 def entrenar_svd(ratings, k, semilla=42, escala=(0.5, 5.0)):
+    """SVD de scikit-surprise (Funk SVD) sobre los ratings, devuelto compacto."""
     from surprise import SVD, Dataset, Reader
 
     datos = Dataset.load_from_df(ratings[['userId', 'movieId', 'rating']], Reader(rating_scale=escala))
