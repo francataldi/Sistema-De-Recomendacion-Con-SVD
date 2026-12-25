@@ -22,20 +22,33 @@ import pandas as pd
 PESOS_POR_DEFECTO = {'svd': 0.4, 'generos': 0.1, 'popularidad': 0.5}
 REG_USUARIO_NUEVO = 3.0
 
-# artículos que MovieLens manda al final del título ("Matrix, The")
+# Artículos que MovieLens mueve al final del título ("Matrix, The").
 _ARTICULOS = r'The|A|An|La|Le|Les|Los|El|Il|Das|Der|Die'
 
 
 def anio_de_titulo(titulo):
-    """'Toy Story (1995)' -> 1995, o None si el título no trae año."""
+    """
+    Año de estreno que MovieLens pone al final del título:
+    "Toy Story (1995)" -> 1995. Devuelve None si el título no lo trae.
+    """
     m = re.search(r'\((\d{4})\)\s*$', str(titulo))
     return int(m.group(1)) if m else None
 
 
 def titulo_normalizado(titulo):
     """
-    'Matrix, The (1999)' -> 'The Matrix'. Saca el año, un título alternativo
-    entre paréntesis al final, y pone el artículo adelante.
+    Devuelve la forma "natural" de un título de MovieLens, lista para
+    buscar o mostrar:
+
+    - saca el año final "(1994)",
+    - saca un título alternativo entre paréntesis al final
+      (ej. "Like Water For Chocolate (Como agua para chocolate)"),
+    - mueve el artículo que MovieLens pone al final al principio
+      ("Matrix, The" -> "The Matrix").
+
+    Es utilidad COMPARTIDA: la usa tanto buscar_peliculas() (para tolerar
+    el artículo al buscar) como limpiar_titulo() en app.py (para armar la
+    query de TMDb). Vive acá, junto a la búsqueda, para no duplicarla.
     """
     limpio = re.sub(r'\s*\(\d{4}\)\s*$', '', titulo)
     limpio = re.sub(r'\s*\([^)]*\)\s*$', '', limpio)
@@ -47,9 +60,15 @@ def titulo_normalizado(titulo):
 
 def buscar_peliculas(movies, query, n=12):
     """
-    Películas cuyo título contiene `query`, sin importar mayúsculas ni dónde
-    puso MovieLens el artículo ("Matrix" y "The Matrix" encuentran lo mismo).
-    Si `movies` tiene una columna 'cantidad', las más vistas van primero.
+    Busca películas por título, tolerando el formato de MovieLens donde el
+    artículo va al final (ej. "Matrix, The (1999)" debe encontrarse
+    buscando "Matrix" o "The Matrix"). Devuelve hasta n resultados
+    ordenados por popularidad (si movies trae esa info en una columna
+    'cantidad') o alfabéticamente si no.
+
+    No es fuzzy matching: normaliza el artículo y hace un contains
+    case-insensitive contra el título tal cual Y contra su forma
+    normalizada, así "Matrix" y "The Matrix" encuentran lo mismo.
     """
     q = str(query).strip().lower()
     if not q:
@@ -59,6 +78,8 @@ def buscar_peliculas(movies, query, n=12):
     mask = (titulos.str.lower().str.contains(q, regex=False)
             | titulos.map(titulo_normalizado).str.lower().str.contains(q, regex=False))
     resultado = movies[mask]
+
+    # popularidad si el dataframe la trae; si no, orden alfabético estable
     if 'cantidad' in resultado.columns:
         resultado = resultado.sort_values('cantidad', ascending=False)
     else:
@@ -66,16 +87,28 @@ def buscar_peliculas(movies, query, n=12):
     return resultado.head(n)
 
 
+# ── Piezas compactas para catálogos grandes ─────────────────
+# Con MovieLens 100k (1.682 películas) guardar la matriz de similitud entera
+# y el SVD de surprise con su trainset adentro entra cómodo en el .pkl. Con
+# un catálogo moderno de ~10.000 películas ya no: la matriz película x
+# película pasaría a ocupar ~800 MB. Estas dos clases guardan solo lo que
+# hace falta para recomendar y calculan el resto en el momento. Exponen la
+# misma "forma" que lo que reemplazan, así las funciones de abajo aceptan
+# cualquiera de las dos versiones.
+
 class SimilitudGeneros:
     """
-    Similitud coseno de géneros entre películas, calculada cuando hace falta.
+    Similitud coseno de géneros calculada a demanda.
 
-    Guardar la matriz película x película entera ocuparía n² números; acá se
-    guardan los vectores de géneros normalizados (largo 1), y como el coseno
-    entre vectores de largo 1 es el producto punto, cualquier pedazo de la
-    matriz sale de una multiplicación:  sim = G[filas] @ G[columnas].T
+    En vez de guardar la matriz película x película (n² números), guarda
+    los vectores de géneros ya normalizados (largo 1). El coseno entre dos
+    vectores de largo 1 es su producto punto, así que cualquier bloque de la
+    matriz de similitud sale con una sola multiplicación de matrices:
 
-    Una película sin géneros queda como vector cero: similitud 0 con todas.
+        sim(filas, columnas) = G[filas] @ G[columnas].T
+
+    Una película sin ningún género queda como vector cero y tiene similitud
+    0 con todas (igual que cosine_similarity de scikit-learn).
     """
 
     def __init__(self, movie_ids, matriz_generos):
@@ -88,16 +121,22 @@ class SimilitudGeneros:
 
     @property
     def vectores(self):
+        """Vectores de géneros normalizados, en el orden de self.index."""
         return self._g
 
     def entre(self, filas, columnas):
+        """Bloque de similitudes: array (len(filas), len(columnas))."""
         a = self._g[self._pos.loc[list(filas)].to_numpy()]
         b = self._g[self._pos.loc[list(columnas)].to_numpy()]
         return a @ b.T
 
 
 def _similitudes(similitud, filas, columnas):
-    """Pedazo de la matriz de similitud, sea un DataFrame o un SimilitudGeneros."""
+    """
+    Bloque de la matriz de similitud como array de numpy, sea `similitud`
+    un DataFrame película x película (catálogo clásico) o un
+    SimilitudGeneros (catálogo moderno).
+    """
     if isinstance(similitud, pd.DataFrame):
         return similitud.loc[list(filas), list(columnas)].to_numpy()
     return similitud.entre(filas, columnas)
@@ -135,6 +174,7 @@ class FactoresSVD:
 
     @classmethod
     def desde_surprise(cls, algo):
+        """Extrae los parámetros de un SVD de surprise ya entrenado."""
         ts = algo.trainset
         ids_u = [ts.to_raw_uid(u) for u in range(ts.n_users)]
         ids_i = [ts.to_raw_iid(i) for i in range(ts.n_items)]
@@ -185,7 +225,10 @@ class FactoresSVD:
         return self._estimar(bu, pu, list(iids), recortar)
 
     def estimar_pares(self, uids, iids):
-        """Rating predicho para pares (persona, película) sueltos: sirve para el RMSE."""
+        """
+        Rating predicho para pares (usuario, película) sueltos, todos de una:
+        es lo que hace falta para medir el RMSE sobre un conjunto de test.
+        """
         pos_u = np.array([self._pos_u.get(u, -1) for u in uids])
         pos_i = self._pos_i.reindex(list(iids)).fillna(-1).to_numpy().astype(int)
         conoce_u, conoce_i = pos_u >= 0, pos_i >= 0
@@ -223,8 +266,17 @@ def score_colaborativo(modelo_svd, userId, candidatas):
 
 def score_contenido(similitud_df, ratings_usuario, candidatas):
     """
-    Parecido en géneros de cada candidata con lo que la persona puntuó,
-    ponderado por el puntaje que le dio a cada una.
+    Score de contenido para cada película candidata: similitud de género
+    con las películas que el usuario ya vio, ponderada por el rating que
+    les dio. NO está en escala de rating — solo sirve para ordenar.
+
+    - similitud_df: DataFrame movieId x movieId con similitud coseno, o un
+      SimilitudGeneros que la calcula a demanda
+    - ratings_usuario: Series indexada por movieId con los ratings del
+      usuario (su historial, o sus películas "semilla" si es nuevo)
+    - candidatas: lista de movieIds a puntuar
+
+    Devuelve una Series indexada por movieId.
     """
     vistas = ratings_usuario[ratings_usuario.index.isin(similitud_df.index)]
     sims = _similitudes(similitud_df, candidatas, vistas.index)
@@ -239,6 +291,7 @@ def score_popularidad(popularidad, candidatas):
 
 
 def _normalizar_01(s):
+    """Lleva una Series a [0, 1]. Transformación monótona: no cambia el orden."""
     return (s - s.min()) / (s.max() - s.min() + 1e-8)
 
 
@@ -253,9 +306,19 @@ def mezclar(scores, pesos):
 
 def _top_n(scores, n, desempate=None):
     """
-    Las n de mayor puntaje. Ante un empate va primero la más vista
-    (`desempate`) y después la de menor movieId, así el resultado es siempre
-    el mismo.
+    Las n películas de mayor score, con un orden de empates explícito.
+
+    Los empates son muy comunes: el score de contenido sale solo de los
+    géneros, así que todas las películas con la misma combinación de géneros
+    sacan exactamente el mismo número (con 3 semillas puede haber cientos
+    empatadas en el primer puesto). Sin una regla, el Top-N entre empatadas
+    queda librado al algoritmo de ordenamiento. La regla es:
+
+    1. score (redondeado a 9 decimales, para que diferencias de redondeo
+       de la última cifra no cuenten como "distintos"),
+    2. `desempate` (por ejemplo, cantidad de ratings: entre dos películas
+       igual de parecidas a tus gustos, primero la que más gente vio),
+    3. movieId, para que el resultado sea siempre el mismo.
     """
     tabla = pd.DataFrame({'score': scores.round(9), 'movieId': scores.index})
     columnas, ascendente = ['score'], [False]
@@ -316,16 +379,26 @@ def recomendar_para_usuario_nuevo(modelo_svd, similitud_df, movies, semillas, po
 
 
 def cantidad_de_ratings(ratings):
-    """Series movieId -> cantidad de ratings."""
+    """Cuántos ratings tiene cada película (Series movieId -> cantidad)."""
     return ratings.groupby('movieId').size()
 
 
 def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None,
                         orden='rating_promedio'):
     """
-    Entre las películas con al menos `min_ratings` ratings, las n mejor
-    puntuadas (orden='rating_promedio') o las n más vistas (orden='cantidad').
-    Con `anio_min` solo cuenta las estrenadas desde ese año.
+    Las n películas más populares del dataset: entre las que tienen al menos
+    min_ratings ratings, las de mejor rating promedio. Se usan como lista de
+    "semillas" para que un usuario nuevo puntúe algo conocido (cold start).
+
+    - anio_min: si se pasa, solo considera películas estrenadas desde ese
+      año (según el año del título). Sirve en el catálogo moderno para que
+      la lista de arranque no sean solo clásicos de los 70.
+    - orden: 'rating_promedio' (las mejor puntuadas, por defecto) o
+      'cantidad' (las más vistas: las que más gente puntuó). La app usa
+      'cantidad' para la lista de arranque, porque son las que una persona
+      cualquiera tiene más chances de haber visto.
+
+    Devuelve un DataFrame con ['movieId', 'title', 'rating_promedio', 'cantidad'].
     """
     if orden not in ('rating_promedio', 'cantidad'):
         raise ValueError(f"orden tiene que ser 'rating_promedio' o 'cantidad', no {orden!r}")

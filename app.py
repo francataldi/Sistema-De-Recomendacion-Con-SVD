@@ -64,7 +64,7 @@ ANIO_MAX = int(pd.to_numeric(movies['title'].map(anio_de_titulo), errors='coerce
 
 @st.cache_resource
 def popularidad_de(ruta):
-    """Cantidad de ratings por película."""
+    """Cantidad de ratings por película (desempata recomendaciones iguales)."""
     return cantidad_de_ratings(ratings)
 
 
@@ -80,8 +80,9 @@ POPULARIDAD = popularidad_de(RUTA_MODELO)
 
 
 # ── Pósters vía API de TMDb ──────────────────────────────────
-# la key se lee de .streamlit/secrets.toml (no se sube a git);
-# sin key la app anda igual, solo que sin pósters
+# La API key NUNCA va en el código: se lee de st.secrets, que Streamlit
+# toma de .streamlit/secrets.toml en local (ignorado por git) o del panel
+# de Secrets en Streamlit Cloud. Sin key, la app funciona sin pósters.
 
 def obtener_api_key_tmdb():
     try:
@@ -156,7 +157,9 @@ API_KEY_TMDB = obtener_api_key_tmdb()
 
 
 # ── Cómo se muestra cada película ────────────────────────────
-# nombre en castellano y un color fijo por género
+# Un color fijo por género (los badges de Streamlit tienen una paleta
+# limitada, así que algunos géneros comparten color, pero cada género
+# tiene SIEMPRE el mismo) y su nombre en castellano.
 GENEROS = {
     'Action': ('Acción', 'red'),          'Adventure': ('Aventura', 'orange'),
     'Animation': ('Animación', 'violet'), 'Children': ('Infantil', 'green'),
@@ -168,7 +171,8 @@ GENEROS = {
     'Sci-Fi': ('Ciencia ficción', 'blue'), 'Thriller': ('Suspenso', 'orange'),
     'War': ('Bélica', 'gray'),            'Western': ('Western', 'orange'),
 }
-# IMAX y "sin género" no se muestran
+# columnas de género que usa el modelo (IMAX y "sin género" también están,
+# pero no son géneros que a alguien le digan algo, así que no se muestran)
 GENERO_COLS = [c for c in movies.columns if c in GENEROS]
 
 generos_por_id = movies.set_index('movieId')[GENERO_COLS]
@@ -273,6 +277,8 @@ def mostrar_recomendaciones(resultado, con_puntaje=False):
     st.subheader(resultado['titulo'])
     st.markdown(resultado['subtitulo'])
 
+    # todos los pósters primero (con caché: solo la primera vez por
+    # película se le pide de verdad a TMDb)
     posters = posters_de(recomendaciones)
 
     POR_FILA = 5
@@ -294,6 +300,8 @@ def mostrar_recomendaciones(resultado, con_puntaje=False):
 
 
 # ── Puntuar películas (usuario nuevo) ────────────────────────
+# Las opciones guardan el número (lo que usa el modelo) y se muestran con
+# palabras, que se entienden sin pensar en escalas.
 OPCIONES_PUNTAJE = ['No puntuar', '1', '2', '3', '4', '5']
 ETIQUETAS_PUNTAJE = {
     'No puntuar': 'No la vi',
@@ -343,6 +351,8 @@ def mostrar_tarjetas_puntuables(peliculas):
         for col, (_, fila) in zip(columnas, filas[inicio:inicio + POR_FILA]):
             mid = int(fila['movieId'])
             clave = f"sem_punt_{mid}"
+            # el selector arranca desde la lista la primera vez que aparece
+            # (después manda su propio estado)
             if clave not in st.session_state:
                 st.session_state[clave] = str(carrito[mid]) if mid in carrito else 'No puntuar'
             with col:
@@ -431,7 +441,8 @@ with tab_nuevo:
                 modelo_svd, similitud_df, movies, semillas, POPULARIDAD,
                 pesos=PESOS, reg=REG_NUEVO, n=CANTIDAD_RECOMENDACIONES,
             )
-            # en session_state para que no se pierda en cada rerun
+            # se guarda en session_state para que sobreviva a los reruns
+            # (cada interacción con un widget vuelve a correr todo el script)
             st.session_state['resultado_nuevo'] = {
                 'recomendaciones': recomendaciones,
                 'titulo': "🍿 Te recomendamos estas películas",
