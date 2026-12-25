@@ -170,6 +170,16 @@ def test_recomendar_para_usuario_nuevo(datos, similitud_compacta):
                                          popularidad) is None
 
 
+def test_excluir_saca_esas_y_no_cambia_el_orden_del_resto(datos, similitud_compacta):
+    compacto = FactoresSVD.desde_surprise(datos['modelo_svd'])
+    popularidad = cantidad_de_ratings(datos['ratings'])
+    argumentos = (compacto, similitud_compacta, datos['movies'], {100: 5, 200: 4, 300: 5}, popularidad)
+    todas = list(recomendar_para_usuario_nuevo(*argumentos, n=15)['movieId'])
+    excluidas = todas[:5]
+    rec = recomendar_para_usuario_nuevo(*argumentos, n=10, excluir=excluidas)
+    assert list(rec['movieId']) == todas[5:]
+
+
 def test_solo_popularidad_recomienda_las_mas_vistas(datos, similitud_compacta):
     compacto = FactoresSVD.desde_surprise(datos['modelo_svd'])
     popularidad = cantidad_de_ratings(datos['ratings'])
