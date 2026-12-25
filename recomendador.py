@@ -1,16 +1,25 @@
 """
-Lógica de recomendación que comparten la app (app.py), el script que entrena
-el modelo (entrenar.py) y el notebook (main.ipynb).
+Lógica de recomendación compartida entre la app (app.py), el script que
+entrena el modelo (entrenar.py) y el notebook (main.ipynb).
 
-El puntaje de cada película mezcla tres cosas, cada una llevada a [0, 1]:
+Toda la lógica de scoring vive acá para no tener copias que puedan
+desincronizarse. Las funciones reciben explícitamente el modelo y los datos
+(no usan variables globales), así se pueden probar sueltas desde el notebook.
 
-- svd:         el rating que predice el SVD para esa persona,
+El puntaje de cada película mezcla tres señales, cada una llevada a [0, 1]
+para que ninguna pese más solo por estar en otra escala:
+
+- svd:         el rating que el SVD predice para esa persona (filtrado
+               colaborativo: qué les gustó a personas con gustos parecidos),
 - generos:     qué tanto se parece en géneros a lo que la persona puntuó,
 - popularidad: cuánta gente la vio (en escala logarítmica).
 
     puntaje = w_svd * svd + w_generos * generos + w_popularidad * popularidad
 
-Los pesos se eligen en entrenar.py y quedan guardados en el modelo.
+La popularidad está porque el SVD aprende a predecir CUÁNTAS ESTRELLAS le
+pondría alguien a una película, no QUÉ película va a ver: sin ella el Top-10
+se llena de joyitas de nicho que casi nadie vio. Los pesos se eligen en
+entrenar.py sobre un conjunto de validación y quedan guardados en el modelo.
 """
 
 import re
@@ -147,13 +156,27 @@ Prediccion = namedtuple('Prediccion', ['uid', 'iid', 'est'])
 
 class FactoresSVD:
     """
-    Lo que aprendió un SVD de scikit-surprise, sin el trainset que surprise
-    guarda adentro (que es lo que más pesa). Con esto alcanza para predecir:
+    Los parámetros aprendidos de un SVD de scikit-surprise, sin nada más.
+
+    El objeto SVD de surprise guarda adentro su `trainset` (todos los
+    ratings de entrenamiento en diccionarios de Python), que es lo que más
+    pesa. Para predecir alcanza con lo aprendido:
 
         r̂(u, i) = μ + b_u + b_i + q_i · p_u
 
-    Si la persona no estaba en el entrenamiento no se suman b_u ni p_u, y si
-    la película no estaba no se suman b_i ni q_i (igual que surprise).
+    Con eso calculamos la predicción de TODAS las candidatas de una persona
+    en un solo producto matricial (`estimar`), en vez de llamar a predict()
+    película por película. `predict` queda con la misma firma que el de
+    surprise para que el resto del código no note la diferencia.
+
+    Mismas reglas que surprise: si la persona no estaba en el entrenamiento
+    no suma b_u ni p_u; si la película no estaba, no suma b_i ni q_i; y el
+    resultado se recorta a la escala de ratings (salvo que se pida
+    recortar=False, que se usa para rankear: recortar a 5 empataría a todas
+    las que el modelo cree que son de 5 estrellas o más).
+
+    Para alguien que no estaba en el entrenamiento, `factores_de_usuario_nuevo`
+    le estima un p_u en el momento a partir de unas pocas películas puntuadas.
     """
 
     def __init__(self, media_global, ids_usuarios, ids_peliculas,
@@ -258,7 +281,15 @@ class FactoresSVD:
 # ── Los tres puntajes ─────────────────────────────────────────
 
 def score_colaborativo(modelo_svd, userId, candidatas):
-    """Rating predicho por el SVD para cada candidata (Series movieId -> rating)."""
+    """
+    Rating predicho por el SVD para cada película candidata, SIN recortar a
+    la escala de ratings: solo sirve para ordenar (si se recortara a 5,
+    todas las que el modelo cree de 5 estrellas o más quedarían empatadas).
+
+    Acepta el SVD de surprise o un FactoresSVD (que lo hace vectorizado).
+
+    Devuelve una Series indexada por movieId.
+    """
     if hasattr(modelo_svd, 'estimar'):
         return pd.Series(modelo_svd.estimar(userId, candidatas, recortar=False), index=candidatas)
     return pd.Series({m: modelo_svd.predict(userId, m).est for m in candidatas})
@@ -341,10 +372,17 @@ def _tabla_resultado(top_n, movies):
 def recomendar_hibrido(modelo_svd, similitud_df, movies, ratings_usuario, userId,
                        popularidad, pesos=PESOS_POR_DEFECTO, n=10):
     """
-    Top-n para una persona que estaba en el entrenamiento.
+    Top-n de películas para una persona que SÍ estaba en el entrenamiento,
+    mezclando las tres señales (SVD, géneros y popularidad) con `pesos`.
+    El puntaje final ordena, no predice ratings.
 
-    - ratings_usuario: Series movieId -> rating con lo que ya vio (eso no se recomienda)
-    - popularidad: Series movieId -> cantidad de ratings
+    - ratings_usuario: Series indexada por movieId con el historial de la
+      persona (lo que ya vio no se recomienda, y alimenta el score de géneros)
+    - popularidad: Series movieId -> cantidad de ratings (también desempata,
+      ver _top_n)
+
+    Devuelve un DataFrame con ['movieId', 'title', 'score_final'], o None si
+    la persona no tiene historial.
     """
     if ratings_usuario is None or ratings_usuario.empty:
         return None
@@ -360,10 +398,20 @@ def recomendar_hibrido(modelo_svd, similitud_df, movies, ratings_usuario, userId
 def recomendar_para_usuario_nuevo(modelo_svd, similitud_df, movies, semillas, popularidad,
                                   pesos=PESOS_POR_DEFECTO, reg=REG_USUARIO_NUEVO, n=10):
     """
-    Top-n para alguien que no estaba en el entrenamiento y solo puntuó unas
-    pocas películas (`semillas`, dict o Series movieId -> rating). La misma
-    mezcla que recomendar_hibrido, pero el vector de gustos del SVD se estima
-    en el momento a partir de esas semillas.
+    Recomendaciones para alguien que NO existe en el dataset (cold start).
+
+    El SVD no tiene factores aprendidos para una persona que nunca vio en el
+    entrenamiento, pero las películas sí los tienen. Entonces, con las pocas
+    películas que puntuó (`semillas`), se le arma un vector de gustos en el
+    momento (ver FactoresSVD.factores_de_usuario_nuevo) y se usa la misma
+    mezcla de tres señales que recomendar_hibrido.
+
+    - semillas: dict o Series movieId -> rating con lo que puntuó de arranque
+    - reg: cuánto se frena ese vector de gustos; con 3 puntajes, sin freno,
+      se iría a cualquier lado
+
+    Devuelve un DataFrame con ['movieId', 'title', 'score_final'], o None si
+    no hay semillas.
     """
     if semillas is None or len(semillas) == 0:
         return None
@@ -418,13 +466,17 @@ def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None,
 
 def explicar_recomendacion(modelo_svd, similitud_df, ratings_usuario, movieId):
     """
-    De las películas que la persona puntuó bien (4 o más, o las mejor
-    puntuadas si no hay ninguna así), la que más se parece a la recomendada.
-    El parecido es el de los vectores q del SVD: dos películas con vectores
-    parecidos son películas que les gustan a las mismas personas. Si el SVD
-    no conoce la película se usa el parecido de géneros.
+    Explica una recomendación: de las películas que la persona ya puntuó,
+    ¿cuál es la que justifica esta recomendación?
 
-    Devuelve (movieId_parecida, parecido, rating_que_le_dio) o None.
+    Se busca entre las que puntuó bien (4 o más, o las mejor puntuadas si no
+    hay ninguna así) la que más se parece a la recomendada. El parecido es el
+    coseno entre los vectores q del SVD: dos películas con vectores parecidos
+    son películas que les gustan a las mismas personas, aunque no compartan
+    géneros. Si el SVD no conoce la película, se usa el parecido de géneros.
+
+    Devuelve (movieId_parecida, parecido, rating_que_le_dio), o None si no
+    hay con qué explicar.
     """
     vistas = ratings_usuario[ratings_usuario.index.isin(similitud_df.index)]
     if len(vistas) == 0 or movieId not in similitud_df.index:
