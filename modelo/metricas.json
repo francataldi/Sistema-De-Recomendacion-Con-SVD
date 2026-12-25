@@ -1,0 +1,605 @@
+{
+  "dataset": "MovieLens 32M (GroupLens)",
+  "filtro": {
+    "desde": "2018-01-01",
+    "min_pelicula": 50,
+    "min_usuario": 20,
+    "max_usuarios": 10000,
+    "semilla": 42
+  },
+  "tamano": {
+    "ratings": 1573558,
+    "usuarios": 9913,
+    "peliculas": 4489,
+    "anio_min": 1902,
+    "anio_max": 2023,
+    "vacio": 0.9646387145802701
+  },
+  "k": 50,
+  "pesos": {
+    "svd": 0.4,
+    "generos": 0.1,
+    "popularidad": 0.5
+  },
+  "reg_usuario_nuevo": 3.0,
+  "validacion": {
+    "rmse_baselines": {
+      "media_global": 1.02896249294281,
+      "media_mas_sesgos": 0.8436399102210999
+    },
+    "rmse_por_k": {
+      "10": 0.7751419600288729,
+      "20": 0.7709148596266614,
+      "50": 0.7645218537297439,
+      "100": 0.7646696068039136
+    },
+    "usuarios_ranking": 3000,
+    "ranking": [
+      {
+        "modelo": "svd=0.4 generos=0.1 popularidad=0.5",
+        "Precision@10": 0.09483333333333334,
+        "Recall@10": 0.13724000904601788,
+        "NDCG@10": 0.14620941230681972,
+        "peliculas_distintas": 218
+      },
+      {
+        "modelo": "svd=0.5 generos=0.1 popularidad=0.4",
+        "Precision@10": 0.09453333333333334,
+        "Recall@10": 0.1376424741619092,
+        "NDCG@10": 0.14552051419548598,
+        "peliculas_distintas": 290
+      },
+      {
+        "modelo": "svd=0.3 generos=0.1 popularidad=0.6",
+        "Precision@10": 0.09393333333333334,
+        "Recall@10": 0.13810591981773385,
+        "NDCG@10": 0.14551162883766933,
+        "peliculas_distintas": 159
+      },
+      {
+        "modelo": "svd=0.3 generos=0.2 popularidad=0.5",
+        "Precision@10": 0.09303333333333334,
+        "Recall@10": 0.13349246710075943,
+        "NDCG@10": 0.1451710571363738,
+        "peliculas_distintas": 221
+      },
+      {
+        "modelo": "svd=0.4 generos=0.2 popularidad=0.4",
+        "Precision@10": 0.0925,
+        "Recall@10": 0.13276124475235118,
+        "NDCG@10": 0.14483276184607954,
+        "peliculas_distintas": 295
+      },
+      {
+        "modelo": "svd=0.5 generos=0.2 popularidad=0.3",
+        "Precision@10": 0.09186666666666668,
+        "Recall@10": 0.13359911298451216,
+        "NDCG@10": 0.1423333262836699,
+        "peliculas_distintas": 401
+      },
+      {
+        "modelo": "svd=0.6 generos=0.1 popularidad=0.3",
+        "Precision@10": 0.09226666666666668,
+        "Recall@10": 0.133940901741673,
+        "NDCG@10": 0.14189136218145784,
+        "peliculas_distintas": 394
+      },
+      {
+        "modelo": "svd=0.2 generos=0.2 popularidad=0.6",
+        "Precision@10": 0.09053333333333334,
+        "Recall@10": 0.12987905528530205,
+        "NDCG@10": 0.1410407091914605,
+        "peliculas_distintas": 163
+      },
+      {
+        "modelo": "svd=0.2 generos=0.1 popularidad=0.7",
+        "Precision@10": 0.09119999999999999,
+        "Recall@10": 0.13267056923586457,
+        "NDCG@10": 0.14025601763969564,
+        "peliculas_distintas": 111
+      },
+      {
+        "modelo": "svd=0.1 generos=0.2 popularidad=0.7",
+        "Precision@10": 0.08863333333333333,
+        "Recall@10": 0.12805961558736964,
+        "NDCG@10": 0.13752006699694672,
+        "peliculas_distintas": 126
+      },
+      {
+        "modelo": "svd=0.3 generos=0.3 popularidad=0.4",
+        "Precision@10": 0.08603333333333334,
+        "Recall@10": 0.1240813328636336,
+        "NDCG@10": 0.13662027604352525,
+        "peliculas_distintas": 311
+      },
+      {
+        "modelo": "svd=0.2 generos=0.3 popularidad=0.5",
+        "Precision@10": 0.0855,
+        "Recall@10": 0.12286090985400294,
+        "NDCG@10": 0.1365357332833143,
+        "peliculas_distintas": 231
+      },
+      {
+        "modelo": "svd=0.1 generos=0.1 popularidad=0.8",
+        "Precision@10": 0.08836666666666665,
+        "Recall@10": 0.12863435863911613,
+        "NDCG@10": 0.1360112654687542,
+        "peliculas_distintas": 81
+      },
+      {
+        "modelo": "svd=0.5 generos=0.0 popularidad=0.5",
+        "Precision@10": 0.0875,
+        "Recall@10": 0.1258113965007837,
+        "NDCG@10": 0.13482468998436042,
+        "peliculas_distintas": 216
+      },
+      {
+        "modelo": "svd=0.6 generos=0.0 popularidad=0.4",
+        "Precision@10": 0.08826666666666665,
+        "Recall@10": 0.12594264498490393,
+        "NDCG@10": 0.13426337790744527,
+        "peliculas_distintas": 290
+      },
+      {
+        "modelo": "svd=0.4 generos=0.3 popularidad=0.3",
+        "Precision@10": 0.08523333333333334,
+        "Recall@10": 0.12358995468281213,
+        "NDCG@10": 0.13412451283596866,
+        "peliculas_distintas": 411
+      },
+      {
+        "modelo": "svd=0.1 generos=0.3 popularidad=0.6",
+        "Precision@10": 0.08376666666666667,
+        "Recall@10": 0.12090052696000851,
+        "NDCG@10": 0.13398051172575276,
+        "peliculas_distintas": 189
+      },
+      {
+        "modelo": "svd=0.4 generos=0.0 popularidad=0.6",
+        "Precision@10": 0.08676666666666667,
+        "Recall@10": 0.12456171759173465,
+        "NDCG@10": 0.1338659029469557,
+        "peliculas_distintas": 167
+      },
+      {
+        "modelo": "svd=0.0 generos=0.2 popularidad=0.8",
+        "Precision@10": 0.08513333333333334,
+        "Recall@10": 0.12269496145510311,
+        "NDCG@10": 0.13227414480648494,
+        "peliculas_distintas": 100
+      },
+      {
+        "modelo": "svd=0.3 generos=0.0 popularidad=0.7",
+        "Precision@10": 0.08460000000000001,
+        "Recall@10": 0.12206188098001892,
+        "NDCG@10": 0.13186394994683287,
+        "peliculas_distintas": 121
+      },
+      {
+        "modelo": "svd=0.0 generos=0.3 popularidad=0.7",
+        "Precision@10": 0.08173333333333334,
+        "Recall@10": 0.1180959508038272,
+        "NDCG@10": 0.1296359288144485,
+        "peliculas_distintas": 161
+      },
+      {
+        "modelo": "svd=0.6 generos=0.2 popularidad=0.2",
+        "Precision@10": 0.08366666666666667,
+        "Recall@10": 0.12133193924733704,
+        "NDCG@10": 0.1294806028079801,
+        "peliculas_distintas": 577
+      },
+      {
+        "modelo": "svd=0.0 generos=0.1 popularidad=0.9",
+        "Precision@10": 0.08313333333333334,
+        "Recall@10": 0.12040052843712246,
+        "NDCG@10": 0.12859768751130532,
+        "peliculas_distintas": 69
+      },
+      {
+        "modelo": "svd=0.2 generos=0.0 popularidad=0.8",
+        "Precision@10": 0.08203333333333333,
+        "Recall@10": 0.11766427138440376,
+        "NDCG@10": 0.12791718943613492,
+        "peliculas_distintas": 84
+      },
+      {
+        "modelo": "svd=0.7 generos=0.0 popularidad=0.3",
+        "Precision@10": 0.0826,
+        "Recall@10": 0.11845571843831036,
+        "NDCG@10": 0.12718086273358858,
+        "peliculas_distintas": 406
+      },
+      {
+        "modelo": "svd=0.7 generos=0.1 popularidad=0.2",
+        "Precision@10": 0.08193333333333333,
+        "Recall@10": 0.12037475009906833,
+        "NDCG@10": 0.12691584740329753,
+        "peliculas_distintas": 578
+      },
+      {
+        "modelo": "svd=0.2 generos=0.4 popularidad=0.4",
+        "Precision@10": 0.0781,
+        "Recall@10": 0.1127661066523352,
+        "NDCG@10": 0.12502750314213645,
+        "peliculas_distintas": 319
+      },
+      {
+        "modelo": "svd=0.1 generos=0.4 popularidad=0.5",
+        "Precision@10": 0.07696666666666667,
+        "Recall@10": 0.11177649775053597,
+        "NDCG@10": 0.1241568904107872,
+        "peliculas_distintas": 266
+      },
+      {
+        "modelo": "svd=0.5 generos=0.3 popularidad=0.2",
+        "Precision@10": 0.07996666666666667,
+        "Recall@10": 0.11630593358865493,
+        "NDCG@10": 0.12319712610020228,
+        "peliculas_distintas": 588
+      },
+      {
+        "modelo": "svd=0.1 generos=0.0 popularidad=0.9",
+        "Precision@10": 0.07766666666666666,
+        "Recall@10": 0.1124563471662,
+        "NDCG@10": 0.12207512176570291,
+        "peliculas_distintas": 66
+      },
+      {
+        "modelo": "svd=0.0 generos=0.4 popularidad=0.6",
+        "Precision@10": 0.0759,
+        "Recall@10": 0.10977242507809573,
+        "NDCG@10": 0.12130868670870935,
+        "peliculas_distintas": 225
+      },
+      {
+        "modelo": "svd=0.3 generos=0.4 popularidad=0.3",
+        "Precision@10": 0.077,
+        "Recall@10": 0.11080812819993073,
+        "NDCG@10": 0.1210941490729856,
+        "peliculas_distintas": 426
+      },
+      {
+        "modelo": "svd=0.0 generos=0.0 popularidad=1.0",
+        "Precision@10": 0.07356666666666667,
+        "Recall@10": 0.1083049076581477,
+        "NDCG@10": 0.11584877596164744,
+        "peliculas_distintas": 64
+      },
+      {
+        "modelo": "svd=0.4 generos=0.4 popularidad=0.2",
+        "Precision@10": 0.07256666666666667,
+        "Recall@10": 0.10467616081875653,
+        "NDCG@10": 0.11313515597064971,
+        "peliculas_distintas": 609
+      },
+      {
+        "modelo": "svd=0.1 generos=0.5 popularidad=0.4",
+        "Precision@10": 0.06896666666666668,
+        "Recall@10": 0.10078184816977238,
+        "NDCG@10": 0.11095876995013672,
+        "peliculas_distintas": 347
+      },
+      {
+        "modelo": "svd=0.0 generos=0.5 popularidad=0.5",
+        "Precision@10": 0.06823333333333333,
+        "Recall@10": 0.10056115424846426,
+        "NDCG@10": 0.11046324503130048,
+        "peliculas_distintas": 297
+      },
+      {
+        "modelo": "svd=0.2 generos=0.5 popularidad=0.3",
+        "Precision@10": 0.06816666666666667,
+        "Recall@10": 0.10000922469255275,
+        "NDCG@10": 0.10870232843208316,
+        "peliculas_distintas": 436
+      },
+      {
+        "modelo": "svd=0.8 generos=0.0 popularidad=0.2",
+        "Precision@10": 0.06960000000000001,
+        "Recall@10": 0.10174093212504101,
+        "NDCG@10": 0.10826024157630049,
+        "peliculas_distintas": 561
+      },
+      {
+        "modelo": "svd=0.3 generos=0.5 popularidad=0.2",
+        "Precision@10": 0.06533333333333333,
+        "Recall@10": 0.09567112651009814,
+        "NDCG@10": 0.10223524268555195,
+        "peliculas_distintas": 597
+      },
+      {
+        "modelo": "svd=0.7 generos=0.2 popularidad=0.1",
+        "Precision@10": 0.06313333333333333,
+        "Recall@10": 0.09086368818141431,
+        "NDCG@10": 0.09810848248584682,
+        "peliculas_distintas": 862
+      },
+      {
+        "modelo": "svd=0.6 generos=0.3 popularidad=0.1",
+        "Precision@10": 0.0626,
+        "Recall@10": 0.09034501580065983,
+        "NDCG@10": 0.09687239935445353,
+        "peliculas_distintas": 898
+      },
+      {
+        "modelo": "svd=0.0 generos=0.6 popularidad=0.4",
+        "Precision@10": 0.059533333333333334,
+        "Recall@10": 0.08846317186426643,
+        "NDCG@10": 0.09479938953664017,
+        "peliculas_distintas": 397
+      },
+      {
+        "modelo": "svd=0.1 generos=0.6 popularidad=0.3",
+        "Precision@10": 0.05876666666666667,
+        "Recall@10": 0.08704140227365732,
+        "NDCG@10": 0.09344352079899006,
+        "peliculas_distintas": 465
+      },
+      {
+        "modelo": "svd=0.5 generos=0.4 popularidad=0.1",
+        "Precision@10": 0.05910000000000001,
+        "Recall@10": 0.08520783001351939,
+        "NDCG@10": 0.09216321612965826,
+        "peliculas_distintas": 916
+      },
+      {
+        "modelo": "svd=0.8 generos=0.1 popularidad=0.1",
+        "Precision@10": 0.05970000000000001,
+        "Recall@10": 0.08841051326118948,
+        "NDCG@10": 0.09049071281242224,
+        "peliculas_distintas": 784
+      },
+      {
+        "modelo": "svd=0.2 generos=0.6 popularidad=0.2",
+        "Precision@10": 0.05613333333333333,
+        "Recall@10": 0.08342956205067766,
+        "NDCG@10": 0.08862523964734975,
+        "peliculas_distintas": 608
+      },
+      {
+        "modelo": "svd=0.4 generos=0.5 popularidad=0.1",
+        "Precision@10": 0.053899999999999997,
+        "Recall@10": 0.0799698107639905,
+        "NDCG@10": 0.08473963838220776,
+        "peliculas_distintas": 933
+      },
+      {
+        "modelo": "svd=0.0 generos=0.7 popularidad=0.3",
+        "Precision@10": 0.04836666666666666,
+        "Recall@10": 0.07387665549491029,
+        "NDCG@10": 0.07677262797200632,
+        "peliculas_distintas": 509
+      },
+      {
+        "modelo": "svd=0.3 generos=0.6 popularidad=0.1",
+        "Precision@10": 0.046933333333333334,
+        "Recall@10": 0.07041556456525234,
+        "NDCG@10": 0.07503302989574497,
+        "peliculas_distintas": 929
+      },
+      {
+        "modelo": "svd=0.1 generos=0.7 popularidad=0.2",
+        "Precision@10": 0.04663333333333333,
+        "Recall@10": 0.07033956564772482,
+        "NDCG@10": 0.07394749209990957,
+        "peliculas_distintas": 642
+      },
+      {
+        "modelo": "svd=0.2 generos=0.7 popularidad=0.1",
+        "Precision@10": 0.04036666666666666,
+        "Recall@10": 0.06202324257094434,
+        "NDCG@10": 0.06483911206329329,
+        "peliculas_distintas": 890
+      },
+      {
+        "modelo": "svd=0.9 generos=0.0 popularidad=0.1",
+        "Precision@10": 0.042133333333333335,
+        "Recall@10": 0.05829703013955901,
+        "NDCG@10": 0.06201317001431058,
+        "peliculas_distintas": 735
+      },
+      {
+        "modelo": "svd=0.0 generos=0.8 popularidad=0.2",
+        "Precision@10": 0.0373,
+        "Recall@10": 0.05720414448451721,
+        "NDCG@10": 0.05876665715216086,
+        "peliculas_distintas": 689
+      },
+      {
+        "modelo": "svd=0.1 generos=0.8 popularidad=0.1",
+        "Precision@10": 0.032433333333333335,
+        "Recall@10": 0.05114617523761958,
+        "NDCG@10": 0.05272233935722514,
+        "peliculas_distintas": 882
+      },
+      {
+        "modelo": "svd=0.7 generos=0.3 popularidad=0.0",
+        "Precision@10": 0.02876666666666667,
+        "Recall@10": 0.041130153532021096,
+        "NDCG@10": 0.04321909104362478,
+        "peliculas_distintas": 1019
+      },
+      {
+        "modelo": "svd=0.6 generos=0.4 popularidad=0.0",
+        "Precision@10": 0.028100000000000003,
+        "Recall@10": 0.039677681936922254,
+        "NDCG@10": 0.04283236740460529,
+        "peliculas_distintas": 1076
+      },
+      {
+        "modelo": "svd=0.5 generos=0.5 popularidad=0.0",
+        "Precision@10": 0.027033333333333333,
+        "Recall@10": 0.03902842915196266,
+        "NDCG@10": 0.042404929192283766,
+        "peliculas_distintas": 1118
+      },
+      {
+        "modelo": "svd=0.8 generos=0.2 popularidad=0.0",
+        "Precision@10": 0.026866666666666664,
+        "Recall@10": 0.03766936830386996,
+        "NDCG@10": 0.04043313579990441,
+        "peliculas_distintas": 956
+      },
+      {
+        "modelo": "svd=0.0 generos=0.9 popularidad=0.1",
+        "Precision@10": 0.024566666666666667,
+        "Recall@10": 0.03829143297146794,
+        "NDCG@10": 0.039933770513355824,
+        "peliculas_distintas": 891
+      },
+      {
+        "modelo": "svd=0.4 generos=0.6 popularidad=0.0",
+        "Precision@10": 0.023966666666666667,
+        "Recall@10": 0.036338083649706004,
+        "NDCG@10": 0.038599355915863054,
+        "peliculas_distintas": 1176
+      },
+      {
+        "modelo": "svd=0.3 generos=0.7 popularidad=0.0",
+        "Precision@10": 0.021233333333333333,
+        "Recall@10": 0.03178879674182295,
+        "NDCG@10": 0.03445695211355182,
+        "peliculas_distintas": 1219
+      },
+      {
+        "modelo": "svd=0.9 generos=0.1 popularidad=0.0",
+        "Precision@10": 0.022566666666666672,
+        "Recall@10": 0.029100677280947763,
+        "NDCG@10": 0.03332589384473098,
+        "peliculas_distintas": 870
+      },
+      {
+        "modelo": "svd=0.2 generos=0.8 popularidad=0.0",
+        "Precision@10": 0.017033333333333334,
+        "Recall@10": 0.0265482727703778,
+        "NDCG@10": 0.0283165539154536,
+        "peliculas_distintas": 1249
+      },
+      {
+        "modelo": "svd=0.1 generos=0.9 popularidad=0.0",
+        "Precision@10": 0.013633333333333332,
+        "Recall@10": 0.02082861157363207,
+        "NDCG@10": 0.022319223198251307,
+        "peliculas_distintas": 1282
+      },
+      {
+        "modelo": "svd=1.0 generos=0.0 popularidad=0.0",
+        "Precision@10": 0.014566666666666667,
+        "Recall@10": 0.016882611729025047,
+        "NDCG@10": 0.020148996182818207,
+        "peliculas_distintas": 781
+      },
+      {
+        "modelo": "svd=0.0 generos=1.0 popularidad=0.0",
+        "Precision@10": 0.008166666666666666,
+        "Recall@10": 0.011027022828781995,
+        "NDCG@10": 0.011556617399189745,
+        "peliculas_distintas": 1010
+      }
+    ]
+  },
+  "test": {
+    "rmse_baselines": {
+      "media_global": 1.0298153162002563,
+      "media_mas_sesgos": 0.8416648507118225
+    },
+    "rmse_svd": 0.7555596459266872,
+    "usuarios_ranking": 3000,
+    "ranking": [
+      {
+        "modelo": "solo generos",
+        "Precision@10": 0.0077,
+        "Recall@10": 0.010650893305226823,
+        "NDCG@10": 0.010638257079170292,
+        "peliculas_distintas": 984
+      },
+      {
+        "modelo": "solo svd",
+        "Precision@10": 0.018766666666666668,
+        "Recall@10": 0.02215294203199893,
+        "NDCG@10": 0.02679997038341485,
+        "peliculas_distintas": 901
+      },
+      {
+        "modelo": "svd 0.7 + generos 0.3",
+        "Precision@10": 0.030366666666666663,
+        "Recall@10": 0.04571070121779909,
+        "NDCG@10": 0.049631669043979705,
+        "peliculas_distintas": 1163
+      },
+      {
+        "modelo": "solo popularidad",
+        "Precision@10": 0.08146666666666667,
+        "Recall@10": 0.1156748984568942,
+        "NDCG@10": 0.1313372419434105,
+        "peliculas_distintas": 102
+      },
+      {
+        "modelo": "mezcla elegida",
+        "Precision@10": 0.11130000000000001,
+        "Recall@10": 0.161100744719113,
+        "NDCG@10": 0.17777300424124057,
+        "peliculas_distintas": 251
+      }
+    ]
+  },
+  "usuarios_nuevos": {
+    "semillas": 3,
+    "usuarios_eleccion": 500,
+    "eleccion_reg": [
+      {
+        "modelo": "mezcla reg=1",
+        "Precision@10": 0.4094,
+        "Recall@10": 0.08079208789988902,
+        "NDCG@10": 0.4326151965415654,
+        "peliculas_distintas": 109
+      },
+      {
+        "modelo": "mezcla reg=3",
+        "Precision@10": 0.4124,
+        "Recall@10": 0.08197872111776107,
+        "NDCG@10": 0.4349895267937418,
+        "peliculas_distintas": 93
+      },
+      {
+        "modelo": "mezcla reg=10",
+        "Precision@10": 0.40679999999999994,
+        "Recall@10": 0.08053160140667782,
+        "NDCG@10": 0.4275317689440631,
+        "peliculas_distintas": 69
+      },
+      {
+        "modelo": "mezcla reg=30",
+        "Precision@10": 0.4028,
+        "Recall@10": 0.07890956048099898,
+        "NDCG@10": 0.42345724940371204,
+        "peliculas_distintas": 62
+      }
+    ],
+    "usuarios_test": 500,
+    "test": [
+      {
+        "modelo": "popularidad",
+        "Precision@10": 0.37879999999999997,
+        "Recall@10": 0.0754944563570066,
+        "NDCG@10": 0.4003323841490406,
+        "peliculas_distintas": 13
+      },
+      {
+        "modelo": "solo generos",
+        "Precision@10": 0.09259999999999999,
+        "Recall@10": 0.014713918407974176,
+        "NDCG@10": 0.10105473074314963,
+        "peliculas_distintas": 1404
+      },
+      {
+        "modelo": "mezcla reg=3",
+        "Precision@10": 0.40519999999999995,
+        "Recall@10": 0.0815233649472436,
+        "NDCG@10": 0.4282659959408198,
+        "peliculas_distintas": 88
+      }
+    ]
+  }
+}

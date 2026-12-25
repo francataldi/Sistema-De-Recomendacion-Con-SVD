@@ -25,7 +25,9 @@ from recomendador import (  # noqa: E402
     FactoresSVD,
     SimilitudGeneros,
     anio_de_titulo,
+    cantidad_de_ratings,
     explicar_recomendacion,
+    mezclar,
     peliculas_populares,
     recomendar_hibrido,
     recomendar_para_usuario_nuevo,
@@ -128,35 +130,87 @@ def test_factores_respetan_la_escala():
     assert f.predict(1, 7).est == 5.0
 
 
+# ── Personas nuevas ───────────────────────────────────────────
+
+def test_usuario_nuevo_recupera_el_vector_de_gustos():
+    """
+    Si los puntajes de una persona salen exactamente de la fórmula del SVD,
+    con muy poca regularización la cuenta tiene que devolver su b_u y su p_u.
+    """
+    rng = np.random.default_rng(1)
+    qi = rng.normal(0, 1, (30, 3))
+    bi = rng.normal(0, 0.3, 30)
+    modelo = FactoresSVD(3.5, [1], list(range(30)), [0.0], bi, [[0, 0, 0]], qi, escala=(-100, 100))
+    bu, pu = 0.4, np.array([0.5, -1.0, 0.25])
+    puntajes = pd.Series(3.5 + bi + bu + qi @ pu, index=range(30))
+    bu_est, pu_est = modelo.factores_de_usuario_nuevo(puntajes.iloc[:12], reg=1e-6)
+    assert bu_est == pytest.approx(bu, abs=1e-3)
+    np.testing.assert_allclose(pu_est, pu, atol=1e-3)
+    np.testing.assert_allclose(modelo.estimar_usuario_nuevo(puntajes.iloc[:12], range(12, 30), reg=1e-6),
+                               puntajes.iloc[12:], atol=1e-3)
+
+
+def test_usuario_nuevo_sin_peliculas_conocidas_da_la_media_mas_sesgos(datos):
+    compacto = FactoresSVD.desde_surprise(datos['modelo_svd'])
+    pelis = [10, 20]
+    est = compacto.estimar_usuario_nuevo({99999: 5.0}, pelis)
+    np.testing.assert_allclose(est, compacto.estimar(-1, pelis))
+
+
+def test_recomendar_para_usuario_nuevo(datos, similitud_compacta):
+    compacto = FactoresSVD.desde_surprise(datos['modelo_svd'])
+    popularidad = cantidad_de_ratings(datos['ratings'])
+    semillas = {100: 5, 200: 4, 300: 5}
+    rec = recomendar_para_usuario_nuevo(compacto, similitud_compacta, datos['movies'],
+                                        semillas, popularidad, n=10)
+    assert len(rec) == 10
+    assert not set(rec['movieId']) & set(semillas)
+    assert rec['score_final'].is_monotonic_decreasing
+    assert recomendar_para_usuario_nuevo(compacto, similitud_compacta, datos['movies'], {},
+                                         popularidad) is None
+
+
+def test_solo_popularidad_recomienda_las_mas_vistas(datos, similitud_compacta):
+    compacto = FactoresSVD.desde_surprise(datos['modelo_svd'])
+    popularidad = cantidad_de_ratings(datos['ratings'])
+    rec = recomendar_para_usuario_nuevo(compacto, similitud_compacta, datos['movies'], {100: 5},
+                                        popularidad, pesos={'svd': 0, 'generos': 0, 'popularidad': 1})
+    vistas = list(popularidad.reindex(rec['movieId']))
+    assert vistas == sorted(vistas, reverse=True)
+    assert vistas[0] == popularidad.drop(100).max()
+
+
 # ── Las funciones de alto nivel dan lo mismo con piezas compactas ──
 
 def test_hibrido_identico_con_piezas_compactas(datos, similitud_compacta):
     ratings, movies = datos['ratings'], datos['movies']
+    popularidad = cantidad_de_ratings(ratings)
     historial = ratings[ratings['userId'] == 7].set_index('movieId')['rating']
     original = recomendar_hibrido(datos['modelo_svd'], datos['similitud_df'],
-                                  movies, historial, userId=7, alpha=0.7)
+                                  movies, historial, 7, popularidad)
     compacto = recomendar_hibrido(FactoresSVD.desde_surprise(datos['modelo_svd']),
-                                  similitud_compacta, movies, historial,
-                                  userId=7, alpha=0.7)
+                                  similitud_compacta, movies, historial, 7, popularidad)
     assert list(original['movieId']) == list(compacto['movieId'])
     np.testing.assert_allclose(original['score_final'], compacto['score_final'], atol=1e-4)
-    # nunca recomienda algo que el usuario ya vio
+    # nunca recomienda algo que ya vio
     assert not set(original['movieId']) & set(historial.index)
 
 
-def test_usuario_nuevo_y_explicacion_identicos(datos, similitud_compacta):
-    movies = datos['movies']
-    semillas = {100: 5, 200: 4, 300: 5}
-    original = recomendar_para_usuario_nuevo(datos['similitud_df'], movies, semillas)
-    compacto = recomendar_para_usuario_nuevo(similitud_compacta, movies, semillas)
-    assert list(original['movieId']) == list(compacto['movieId'])
+def test_mezclar_normaliza_y_respeta_los_pesos():
+    a = pd.Series([0.0, 10.0, 5.0])
+    b = pd.Series([3.0, 1.0, 2.0])
+    np.testing.assert_allclose(mezclar({'x': a, 'y': b}, {'x': 1, 'y': 0}), [0, 1, 0.5], atol=1e-6)
+    np.testing.assert_allclose(mezclar({'x': a, 'y': b}, {'x': 2, 'y': 2}), [0.5, 0.5, 0.5], atol=1e-6)
 
-    serie = pd.Series(semillas)
-    for mid in original['movieId']:
-        a = explicar_recomendacion(datos['similitud_df'], serie, mid, por_peso=True)
-        b = explicar_recomendacion(similitud_compacta, serie, mid, por_peso=True)
-        assert a[0] == b[0] and a[2] == b[2]
-        assert a[1] == pytest.approx(b[1], abs=1e-6)
+
+def test_explicacion_usa_las_que_le_gustaron(datos, similitud_compacta):
+    compacto = FactoresSVD.desde_surprise(datos['modelo_svd'])
+    historial = pd.Series({100: 5.0, 200: 1.0, 300: 4.5})
+    for mid in [400, 500, 600]:
+        parecida, _, rating = explicar_recomendacion(compacto, similitud_compacta, historial, mid)
+        assert parecida in (100, 300) and rating >= 4
+    # si el modelo no conoce la película, explica por géneros
+    assert explicar_recomendacion(compacto, similitud_compacta, historial, 99999) is None
 
 
 # ── Utilidades ────────────────────────────────────────────────
