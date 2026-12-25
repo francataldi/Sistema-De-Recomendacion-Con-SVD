@@ -88,12 +88,12 @@ def buscar_peliculas(movies, query, n=12):
 
 
 # ── Piezas compactas para catálogos grandes ─────────────────
-# Con MovieLens 100k (1.682 películas) guardar la matriz de similitud entera
-# y el SVD de surprise con su trainset adentro entra cómodo en el .pkl. Con
-# un catálogo moderno de ~10.000 películas ya no: la matriz película x
-# película pasaría a ocupar ~800 MB. Estas dos clases guardan solo lo que
-# hace falta para recomendar y calculan el resto en el momento. Exponen la
-# misma "forma" que lo que reemplazan, así las funciones de abajo aceptan
+# Con las ~4.500 películas del recorte de MovieLens 32M, guardar la matriz
+# de similitud entera y el SVD de surprise con su trainset adentro haría el
+# .pkl enorme: solo la matriz película x película ocuparía ~160 MB. Estas dos
+# clases guardan solo lo que hace falta para recomendar y calculan el resto
+# en el momento. Exponen la misma "forma" que lo que reemplazan (la matriz
+# como DataFrame y el SVD de surprise), así las funciones de abajo aceptan
 # cualquiera de las dos versiones.
 
 class SimilitudGeneros:
@@ -134,8 +134,8 @@ class SimilitudGeneros:
 def _similitudes(similitud, filas, columnas):
     """
     Bloque de la matriz de similitud como array de numpy, sea `similitud`
-    un DataFrame película x película (catálogo clásico) o un
-    SimilitudGeneros (catálogo moderno).
+    un DataFrame película x película o un SimilitudGeneros (el que guarda
+    el modelo).
     """
     if isinstance(similitud, pd.DataFrame):
         return similitud.loc[list(filas), list(columnas)].to_numpy()
@@ -308,11 +308,11 @@ def _top_n(scores, n, desempate=None):
     """
     Las n películas de mayor score, con un orden de empates explícito.
 
-    Los empates son muy comunes: el score de contenido sale solo de los
-    géneros, así que todas las películas con la misma combinación de géneros
-    sacan exactamente el mismo número (con 3 semillas puede haber cientos
-    empatadas en el primer puesto). Sin una regla, el Top-N entre empatadas
-    queda librado al algoritmo de ordenamiento. La regla es:
+    Los empates aparecen cuando pesa mucho el puntaje de géneros: todas las
+    películas con la misma combinación de géneros sacan exactamente el mismo
+    número (si solo cuentan los géneros, puede haber cientos empatadas en el
+    primer puesto). Sin una regla, el Top-N entre empatadas queda librado al
+    algoritmo de ordenamiento. La regla es:
 
     1. score (redondeado a 9 decimales, para que diferencias de redondeo
        de la última cifra no cuenten como "distintos"),
@@ -391,8 +391,8 @@ def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None,
     "semillas" para que un usuario nuevo puntúe algo conocido (cold start).
 
     - anio_min: si se pasa, solo considera películas estrenadas desde ese
-      año (según el año del título). Sirve en el catálogo moderno para que
-      la lista de arranque no sean solo clásicos de los 70.
+      año (según el año del título). Sirve para que la lista de arranque
+      no sean solo clásicos de los 70.
     - orden: 'rating_promedio' (las mejor puntuadas, por defecto) o
       'cantidad' (las más vistas: las que más gente puntuó). La app usa
       'cantidad' para la lista de arranque, porque son las que una persona
