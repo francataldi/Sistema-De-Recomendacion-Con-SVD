@@ -2,9 +2,11 @@
 Lógica de recomendación compartida entre la app (app.py), el script que
 entrena el modelo (entrenar.py) y el notebook (main.ipynb).
 
-Toda la lógica de scoring vive acá para no tener copias que puedan
-desincronizarse. Las funciones reciben explícitamente el modelo y los datos
-(no usan variables globales), así se pueden probar sueltas desde el notebook.
+Todo lo que la app usa para recomendar vive acá. Las funciones reciben
+explícitamente el modelo y los datos (no usan variables globales), así se
+pueden probar sueltas desde el notebook. Ojo: para medir miles de personas
+rápido, entrenar.py y el notebook repiten la cuenta de la mezcla con numpy;
+si se cambia la fórmula acá, hay que cambiarla también allá.
 
 El puntaje de cada película mezcla tres señales, cada una llevada a [0, 1]
 para que ninguna pese más solo por estar en otra escala:
@@ -439,8 +441,8 @@ def peliculas_populares(ratings, movies, n=20, min_ratings=100, anio_min=None,
     "semillas" para que un usuario nuevo puntúe algo conocido (cold start).
 
     - anio_min: si se pasa, solo considera películas estrenadas desde ese
-      año (según el año del título). Sirve para que la lista de arranque
-      no sean solo clásicos de los 70.
+      año (según el año del título). Sirve para que la lista no sean solo
+      clásicos de los 70. La app hoy no lo usa: arranca con las más vistas.
     - orden: 'rating_promedio' (las mejor puntuadas, por defecto) o
       'cantidad' (las más vistas: las que más gente puntuó). La app usa
       'cantidad' para la lista de arranque, porque son las que una persona
