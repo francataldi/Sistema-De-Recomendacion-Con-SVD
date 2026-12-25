@@ -26,7 +26,7 @@
 - Para armar el **top 10**, el SVD solo pierde por lejos contra recomendarle a todos lo más visto (NDCG@10 de 0,027 contra 0,131). La gente puntúa sobre todo películas conocidas, y lo popular acierta mucho.
 - Mezclando **40% SVD, 10% géneros y 50% popularidad** se gana a las dos cosas: NDCG@10 de **0,178** (entre 0,170 y 0,186), y a 3.000 personas les recomienda 251 películas distintas en total, contra 102 de "lo más visto".
 - Para alguien **nuevo**, que solo puntuó 3 películas, se le estima un vector de gustos en el momento. Le gana a lo más visto por 0,028 de NDCG@10 (entre 0,016 y 0,040).
-- `k`, los pesos y la regularización se eligieron con un conjunto de **validación**; el test no se usó para elegir nada.
+- `k`, los pesos y la regularización se eligieron con datos de **validación**, separados de los de test con los que se reportan estos números.
 
 Las palabras técnicas están explicadas en el [glosario](#glosario).
 
@@ -126,7 +126,7 @@ La primera versión usaba `scipy.sparse.linalg.svds` sobre la matriz rellenando 
 
 ## Resultados
 
-Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. `k`, los pesos de la mezcla y λ se eligen mirando validación; test no se usa para elegir nada, solo para reportar (en test se midieron la mezcla nueva y, para comparar, la de la primera versión). Los números son los de test y salen de `modelo/metricas.json`.
+Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. `k`, los pesos de la mezcla y λ se eligen mirando validación; test se usa solo para reportar. Una aclaración: este mismo test ya se había medido con la versión anterior, antes de sumar la popularidad, así que no llegó sin mirar. Que lo más visto le ganaba a la mezcla vieja también se veía en validación, y los pesos salen solo de ahí. Los números son los de test y salen de `modelo/metricas.json`.
 
 **Predicción de rating** (¿cuántas estrellas le pondría esta persona a esta película?), con RMSE, el error típico en estrellas:
 
