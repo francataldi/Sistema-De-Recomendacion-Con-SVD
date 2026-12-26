@@ -169,6 +169,8 @@ def test_3_o_mas_recomienda_con_explicacion():
     assert len(recomendaciones) == 10
     # no recomienda las que ya puntuaste
     assert not set(recomendaciones["movieId"]) & set(carrito(at))
+    # ni las otras que tuvo en pantalla para puntuar
+    assert not set(recomendaciones["movieId"]) & {mid_de_key(k) for k in tarjetas}
     assert any("Te recomendamos" in s.value for s in at.subheader)
     assert [c for c in at.caption if "también les gusta" in str(c.value)], "Faltan los 'por qué'"
 

@@ -398,7 +398,7 @@ def recomendar_hibrido(modelo_svd, similitud_df, movies, ratings_usuario, userId
 
 
 def recomendar_para_usuario_nuevo(modelo_svd, similitud_df, movies, semillas, popularidad,
-                                  pesos=PESOS_POR_DEFECTO, reg=REG_USUARIO_NUEVO, n=10):
+                                  pesos=PESOS_POR_DEFECTO, reg=REG_USUARIO_NUEVO, n=10, excluir=()):
     """
     Recomendaciones para alguien que NO existe en el dataset (cold start).
 
@@ -411,6 +411,10 @@ def recomendar_para_usuario_nuevo(modelo_svd, similitud_df, movies, semillas, po
     - semillas: dict o Series movieId -> rating con lo que puntuó de arranque
     - reg: cuánto se frena ese vector de gustos; con 3 puntajes, sin freno,
       se iría a cualquier lado
+    - excluir: movieIds que no se recomiendan aunque tengan buen puntaje. La
+      app pasa las películas que mostró para puntuar: la persona ya las tuvo
+      adelante, así que recomendárselas no le descubre nada. Se sacan DESPUÉS
+      de calcular la mezcla, para que el orden de las demás no cambie.
 
     Devuelve un DataFrame con ['movieId', 'title', 'score_final'], o None si
     no hay semillas.
@@ -425,7 +429,9 @@ def recomendar_para_usuario_nuevo(modelo_svd, similitud_df, movies, semillas, po
         'generos': score_contenido(similitud_df, semillas, candidatas),
         'popularidad': score_popularidad(popularidad, candidatas),
     }
-    return _tabla_resultado(_top_n(mezclar(scores, pesos), n, popularidad), movies)
+    puntajes = mezclar(scores, pesos)
+    puntajes = puntajes[~puntajes.index.isin(list(excluir))]
+    return _tabla_resultado(_top_n(puntajes, n, popularidad), movies)
 
 
 def cantidad_de_ratings(ratings):

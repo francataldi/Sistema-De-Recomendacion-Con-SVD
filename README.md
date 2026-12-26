@@ -50,7 +50,7 @@ Está pensada para que la use cualquiera, sin saber nada de recomendadores. Tien
 
 1. **Puntuá al menos 3 películas que hayas visto.** Arranca con las 12 más vistas (Inception, Matrix, El caballero de la noche…), cada una con su póster y un selector *¿Qué te pareció?*: *No la vi · Malísima · Floja · Está bien · Muy buena · Excelente*. Si no ves ninguna que conozcas, hay un buscador por título (tolera el formato de MovieLens, donde el artículo va al final: buscar *"The Godfather"* encuentra *"Godfather, The (1972)"*).
 2. **Tus películas:** lo que ya puntuaste, con un botón **❌ Sacar** en cada una y un aviso de cuántas te faltan.
-3. **Recomendame películas:** aparecen 10 recomendaciones ordenadas, cada una con su póster, sus géneros en castellano y el porqué (*"A quienes les gustó Inception también les gusta esta"*). **🔄 Empezar de nuevo** borra todo.
+3. **Recomendame películas:** aparecen 10 recomendaciones ordenadas, cada una con su póster, sus géneros en castellano y el porqué (*"A quienes les gustó Inception también les gusta esta"*). Ninguna es de las 12 que se mostraron al principio, para no recomendarte lo que ya tuviste adelante. **🔄 Empezar de nuevo** borra todo.
 
 **🔬 Cómo funciona por dentro** explica la mezcla con la que se ordena y deja elegir a una persona real de los datos (anónima, solo tiene un número) para ver qué películas puntuó, qué géneros le gustan y qué le recomendaría el sistema. En **⚙️ Opciones avanzadas** se pueden mover los pesos de la mezcla en vivo.
 
@@ -153,6 +153,15 @@ Los ratings se dividen al azar en **train 80% · validación 10% · test 10%**. 
 | Lo más visto | 0,379 | 0,400 | 13 |
 | Solo géneros (lo que hacía la primera versión) | 0,093 | 0,101 | 1.404 |
 | **Vector de gustos estimado + la misma mezcla** | **0,405** | **0,428** | **88** |
+
+**Lo que la app hace distinto: no repetir la pantalla inicial.** La tabla de arriba deja recomendar cualquier película, pero la app saca las 12 que ya mostró para puntuar. Sin eso, a una persona que puntúa 3 de esas 12 le volvían a aparecer 5,5 de las otras 9 entre sus 10 recomendaciones. Sacarlas tiene un costo: son las más vistas, justo las que más aciertos dan en esta medición.
+
+| 500 personas con 3 películas puntuadas | Lo más visto | Mezcla | Ventaja de la mezcla (intervalo del 95%) |
+|---|---|---|---|
+| Pudiendo repetir las 12 | 0,400 | 0,431 | +0,031 (+0,019 a +0,042) |
+| Sin las 12 (lo que hace la app) | 0,267 | 0,328 | +0,060 (+0,044 a +0,077) |
+
+Los números son NDCG@10. El acierto baja para los dos, pero la mezcla sigue ganando. Esta comparación usa el modelo final, que sí vio a esas personas al entrenar: sirve para comparar las filas entre sí, y no como medida limpia (por eso da 0,431 y no el 0,428 de arriba).
 
 **¿Puede ser casualidad?** Volvimos a sortear 2.000 veces a las personas medidas (bootstrap) para ver cuánto se mueve la ventaja de la mezcla sobre recomendar lo más visto. En los dos casos el intervalo del 95% queda lejos del cero:
 

@@ -444,9 +444,14 @@ with tab_nuevo:
             st.warning(f"Puntuá al menos {MINIMO_SEMILLAS} películas para que podamos recomendarte algo.")
         else:
             semillas = dict(carrito)
+            # las más vistas ya se las mostramos en el paso 1: si no las
+            # puntuó es que no las vio o no le interesaron, así que usamos los
+            # 10 lugares para películas que todavía no tuvo en pantalla
+            ya_en_pantalla = mas_vistas_de(RUTA_MODELO, CANTIDAD_POPULARES)['movieId']
             recomendaciones = recomendar_para_usuario_nuevo(
                 modelo_svd, similitud_df, movies, semillas, POPULARIDAD,
                 pesos=PESOS, reg=REG_NUEVO, n=CANTIDAD_RECOMENDACIONES,
+                excluir=ya_en_pantalla,
             )
             # se guarda en session_state para que sobreviva a los reruns
             # (cada interacción con un widget vuelve a correr todo el script)
